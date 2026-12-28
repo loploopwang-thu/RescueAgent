@@ -1,11 +1,12 @@
 const {spawn}=require('child_process'),path=require('path'),http=require('http'),assert=require('node:assert');
 const {chromium}=require('playwright');
+const testHome=require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(),'rescue-e2e-'));
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 let server,work,pe,browser,page,appLink,modelCount=0,commands=[];
 function proc(exe,args){
  const isA=exe==='Start.cmd';
  const dir=path.join(process.env.RESCUE_OUT||path.join(__dirname,'../dist'),isA?'RescueAgent-工作机':'RescueAgent-U盘端');
- const x=spawn(process.env.ComSpec,['/d','/c',isA?'Start.cmd':'Demo.cmd'],{windowsHide:true,stdio:'pipe',cwd:dir,env:{...process.env,RESCUE_NO_BROWSER:'1'}});x.txt='';x.stdout.setEncoding('utf8');x.stdout.on('data',b=>x.txt+=b);x.stderr.on('data',b=>console.log('stderr',b.toString().slice(0,200)));x.on('error',console.error);
+ const x=spawn(process.env.ComSpec,['/d','/c',isA?'Start.cmd':'Demo.cmd'],{windowsHide:true,stdio:'pipe',cwd:dir,env:{...process.env,RESCUE_NO_BROWSER:'1',LOCALAPPDATA:testHome}});x.txt='';x.stdout.setEncoding('utf8');x.stdout.on('data',b=>x.txt+=b);x.stderr.on('data',b=>console.log('stderr',b.toString().slice(0,200)));x.on('error',console.error);
  return x
 }
 async function see(x,re){
@@ -48,13 +49,20 @@ async function startPE(wrong=false){
  page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(9000);
  await page.route('**/*',route=>route.request().url().startsWith(base+'/')?route.continue():route.abort());
  await page.goto(link);await waitText('status','内网');await page.screenshot({path:path.join(__dirname,'main.png')});
- await startPE(true);await startPE();
- await click('scan');await waitText('results','BCD 缺失');assert.equal(modelCount,0);
- await click('repair');await click('submit');await see(pe,/输入 YES/);pe.stdin.write('NO\n');await waitText('results','拒绝');console.log('refusal verified')
- await page.fill('#url','http://127.0.0.1:'+server.address().port+'/v1');await page.fill('#model','local-test');await page.fill('#key','offline-fake-key');
+ await click('navModel');
+ await page.fill('#key','offline-fake-key');
+ await page.locator('#url').pressSequentially('http://127.0.0.1:'+server.address().port+'/v1');
+ await page.fill('#model','local-test');
+ assert.equal(await page.inputValue('#key'),'offline-fake-key');
  for (const protocol of ['messages','responses','chat']){
- await page.selectOption('#protocol',protocol);await click('test');await page.waitForTimeout(1300);assert.match(await page.innerText('#apiStatus'),/成功/);
+ await page.selectOption('#protocol',protocol);await click('test');await waitText('apiStatus','成功');
  }
+ await click('save');await waitText('apiStatus','已保存');
+ await page.reload();await waitText('modelBadge','已验证');
+ assert.equal(await page.inputValue('#key'),'');
+ await startPE(true);await startPE();
+ await click('scan');await waitText('results','BCD 缺失');assert.equal(modelCount,3);
+ await click('repair');await click('submit');await see(pe,/输入 YES/);pe.stdin.write('NO\n');await waitText('results','拒绝');console.log('refusal verified')
  await click('ai');await click('submit');await waitText('diagnosis','模型测试通过');assert.equal(modelCount,5);
  await page.screenshot({path:path.join(__dirname,'active.png'),fullPage:true});
  await click('repair');await click('submit');await pause(500);pe.stdin.write('YES\n');await waitText('results','已模拟备份');await click('scan');await waitText('results','已恢复');assert(!await page.isVisible('#repairBox'));

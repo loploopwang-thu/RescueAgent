@@ -1,151 +1,505 @@
-<!DOCTYPE html>
-<html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rescue Agent · 工作机</title>
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rescue Agent · 工作台</title>
 <style>
-:root{color-scheme:light;--ink:#152e33;--mut:#526772;--pine:#006953;--line:#dbe4e5}
-*{box-sizing:border-box}body{margin:0;background:#f1f5f5;color:var(--ink);font:15px/1.62 'Segoe UI','Microsoft YaHei',sans-serif}header{background:#0c3034;color:white}header div,main{max-width:1220px;margin:auto;padding:17px 26px}header div,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header strong{font-size:21px}header small{margin-left:auto;color:#c8e1dc}.mark{font:700 21px Consolas;background:#8defc7;color:#063e35;padding:7px 9px;border-radius:10px}
-main{display:grid;grid-template-columns:minmax(310px,365px) minmax(0,1fr);gap:20px;padding-block:22px}
-section{background:white;border:1px solid var(--line);border-radius:15px;padding:21px 23px;margin-bottom:16px;box-shadow:0 3px 9px #25384904}h2,h3,p{margin:0}h2{font-size:18px;line-height:1.4}h3{font-size:15px}p{margin:.5em 0}small,.mut{color:var(--mut);font-size:13px}label{display:block;font-weight:550;font-size:14px;margin-top:12px}button,textarea,input,select{font:inherit;outline-color:var(--pine)}button{font-weight:600;color:#24434a;padding:8px 14px;border:1px solid #cbd7db;background:white;border-radius:9px;cursor:pointer}
-button.primary{color:#fff;background:var(--pine);border-color:var(--pine)}button:hover:not(:disabled){filter:brightness(.95)}button:disabled{opacity:.45;cursor:default}textarea,input,select{width:100%;border-radius:8px;border:1px solid #c9d7da;padding:9px 11px;color:var(--ink);display:block;margin:6px 0 11px;background:#fbfcfd}input,select{font-size:14px}textarea{resize:vertical;min-height:90px}#ask{margin-top:13px}
-.badge{border-radius:6px;color:var(--pine);background:#dff5eb;padding:3px 9px;font-size:13px;font-weight:600}.row .right{margin-left:auto}
-code{font:600 15px/1.6 Consolas,monospace;overflow-wrap:anywhere}
-.box{border-radius:10px;background:#eff5f6;padding:12px 15px;margin:12px 0}.code{background:#0e3939;color:#adffdb;display:block;padding:12px;text-align:center;font-size:27px;letter-spacing:.14em;border-radius:10px;margin:10px 0}
-.warning{background:#fff5dc;color:#704313}.error{color:#963e1a}.danger{color:#994717;border-color:#d8a481}#err{background:#ffe4db;color:#902e13;padding:10px 20px;position:sticky;top:0;text-align:center}
-pre,.pre{margin:.5em 0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
-article{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
-article pre{background:#eff4f6;padding:12px 14px;border-radius:9px;font:14px/1.75 Consolas,'Microsoft YaHei',monospace}
-#busy{font-weight:600;background:#def4e9;color:#075344;margin:14px 0 0;padding:10px 12px;border-radius:9px}
-#journal{max-height:250px;overflow:auto;font-size:13px;color:#485d67}summary{cursor:pointer;font-weight:600}
-input[type=checkbox]{width:16px;height:16px;margin-right:6px;display:inline;vertical-align:middle}
-[hidden]{display:none!important}dialog{max-width:min(510px,93%);border:0;border-radius:18px;padding:24px;color:var(--ink)}dialog::backdrop{background:#102d38aa}dialog .row{justify-content:flex-end;margin-top:21px}
-@media(max-width:790px){main{display:block;padding:14px}header div{padding:12px}section{padding:17px}}
-</style>
-<header><div><span class="mark">&gt;_</span><strong>Rescue Agent</strong>工作机<small>本机控制台　/　WinPE x64　/　1.0</small></div></header>
-<div id="err" role="alert" hidden></div>
+:root{color-scheme:light;--ink:#17283a;--soft:#56697b;--mute:#697b8c;--line:#dfe6eb;--base:#f4f7f9;--teal:#007c70;--pale:#e5f6f0;--danger:#ac3f2f;--mono:Consolas,'SFMono-Regular',monospace}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--base);font:14px/1.6 'Segoe UI','Microsoft YaHei UI','Microsoft YaHei',sans-serif;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #cfd9e1;background:#fff;min-height:39px;padding:8px 16px;border-radius:9px;font-weight:600;transition:background .14s,border-color .14s,box-shadow .14s}
+button:hover:not(:disabled){background:#f5faf9;border-color:#90b9b4}button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{cursor:not-allowed;opacity:.56}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #42bfac;outline-offset:3px}
+h1,h2,h3,p,ul,ol,pre{margin:0}h1{font-size:26px;letter-spacing:-.5px;line-height:1.4}h2{font-size:17px;line-height:1.5}h3{font-size:15px}strong{font-weight:650}
+p,code,.pre{overflow-wrap:anywhere}code{font:14px/1.55 var(--mono);letter-spacing:.2px}
+.icon{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;flex:none}
+.row,.between,.brand,nav,.toolbar,.title,.subrow,.steps li,.feed li{display:flex;align-items:center;gap:10px}.between,.title{justify-content:space-between}
+.primary{color:white;background:var(--teal);border-color:var(--teal);box-shadow:0 2px 4px #044f4520}
+.primary:hover:not(:disabled){background:#00675c;border-color:#00675c}
+.plain,.text,.iconbtn,.tab{min-height:0;background:transparent;border:0;box-shadow:none;padding:0;color:var(--soft);border-radius:5px}
+.plain:hover:not(:disabled),.text:hover:not(:disabled),.iconbtn:hover:not(:disabled){color:var(--teal);background:#eaf6f3}
+.text{color:var(--teal);font-size:13px;gap:4px}.text .icon{width:15px}.iconbtn{width:32px;height:32px}.plain{padding:6px 9px;font-weight:500}.full{width:100%}
+.warnbtn{background:#fff;border-color:#dbb789;color:#91560a}.warnbtn:hover:not(:disabled){background:#fff6e6;border-color:#b68a4a}
+.mut,.hint,.eyebrow{color:var(--mute);font-size:13px;line-height:1.65}.hint{margin-top:7px}.red{color:var(--danger)}.green{color:var(--teal)}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block;flex:none}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.header-inner,main{width:min(1160px,calc(100% - 76px));margin:auto}
+.header-inner{display:flex;align-items:center;gap:clamp(26px,5vw,74px);height:70px}
+.brand{color:#122639;white-space:nowrap;font:bold 20px/1.25 'Segoe UI',sans-serif;letter-spacing:-.65px}.brand svg{width:36px;height:36px;flex:none}
+nav{gap:clamp(16px,2.3vw,34px);height:100%}.tab{border-radius:0;height:100%;position:relative;gap:8px;padding:0 3px;white-space:nowrap;font-weight:500;color:#526274}
+.tab.on,.tab:hover:not(:disabled){color:var(--teal);background:transparent}.tab.on{font-weight:650}.tab.on:after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:3px;border-radius:3px 3px 0 0;background:var(--teal)}
+.toolbar{margin-left:auto;color:var(--soft);gap:17px;font-size:13px}.toolbar .row{gap:8px}.toolbar .dot{color:#0bb789;box-shadow:0 0 0 4px #e4f8f1}.divider{height:20px;width:1px;background:var(--line)}
+main{padding:30px 0 36px}.title{margin-bottom:22px}.title p{font-size:14px;color:var(--soft);margin-top:5px}
+.columns,.stack{display:grid;gap:20px;align-items:start}.columns{grid-template-columns:minmax(328px, .94fr) minmax(0,1.86fr)}
+.stack{grid-template-columns:minmax(0,1fr)}.config-grid{grid-template-columns:minmax(0,1.52fr) minmax(320px,1fr)}
+.panel{border:1px solid var(--line);border-radius:16px;background:#fff;padding:22px 24px;box-shadow:0 3px 8px #12314404,0 1px 2px #13253704;min-width:0}
+.head{margin-bottom:18px}.head h2,.head h3,.msg,.note,.activity,.stepLine{display:flex;align-items:center;gap:9px}.head h2 .icon{color:var(--teal);width:20px;height:20px}
+.badge{font-size:12px;background:#eff3f6;color:#56697b;border-radius:20px;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;white-space:nowrap;font-weight:550}.badge .dot{width:6px;height:6px}
+[data-tone="good"]{color:#00765e;background:#e4f7ef}[data-tone="wait"]{color:#855713;background:#fff3d9}[data-tone="bad"]{color:#a83220;background:#fff0eb}
+label,.cap{display:block;font-size:14px;font-weight:600;margin:0 0 7px}
+input,select,textarea{border:1px solid #cfdbe2;border-radius:9px;display:block;width:100%;background:#fff;outline:none;padding:10px 13px;transition:background .14s,border-color .14s}
+textarea{resize:vertical;min-height:96px;line-height:1.8}input,select{height:43px}input:focus,select:focus,textarea:focus{border-color:#0c9a88;box-shadow:0 0 0 3px #e0f6f1;background:#fff}
+input::placeholder,textarea::placeholder{color:#8493a3}select{cursor:pointer;appearance:none;padding-right:35px;text-overflow:ellipsis}
+.select,.secret{position:relative}.select>.icon,.secret .iconbtn{position:absolute;right:11px;top:50%;transform:translateY(-50%);color:var(--soft)}.select>.icon{pointer-events:none}.secret .iconbtn{right:6px}.secret input{padding-right:45px}
+#graphic{position:relative;margin-bottom:18px;border-radius:12px;background:radial-gradient(ellipse at 49% 108%,#d5f5ec 0,#e9f7f4 54%,#edf5f7 100%);overflow:hidden}
+#graphic:before{content:'';position:absolute;inset:0;background:radial-gradient(#7badb05c .8px,transparent .95px) 0 0/12px 12px;mask-image:linear-gradient(#0008,#0002)}
+#graphic svg{width:100%;height:111px;display:block;position:relative}.devices{display:flex;justify-content:space-around;padding:0 0 13px;color:#456474;font-size:12px;font-weight:600}.devices span{width:50%;text-align:center}
+#graphic .trail{stroke-dasharray:4 5}#graphic[data-live="ready"] .trail,#graphic[data-live="listening"] .trail{animation:trail 1.6s linear infinite}
+@keyframes trail{to{stroke-dashoffset:-36}}@keyframes spin{to{transform:rotate(360deg)}}.spin{animation:spin 1s linear infinite}
+#listen{margin-top:14px;height:42px}#status{font-size:13px;color:var(--soft);margin-top:12px}
+#status.alert{color:var(--danger)}#linked #status{margin-top:0}
+.subrow{justify-content:space-between;font-size:13px;color:var(--soft);margin:6px 0}.subrow code{color:var(--ink);font-weight:600}
+#pending{border-top:1px solid var(--line);padding-top:12px;margin-top:15px}#code{display:block;margin:8px 0 12px;background:#e7f7f3;color:#007665;text-align:center;font:700 25px/2 var(--mono);letter-spacing:.16em;border-radius:9px}
+#peerCode{font:18px var(--mono);letter-spacing:2px}#pair,#disconnect{margin-top:12px}
+#modelName,.mono{font:600 15px/1.55 var(--mono);overflow-wrap:anywhere}
+#modelDesc{margin:6px 0 14px}.model-row{padding:0 0 1px}.model-row .head{margin-bottom:10px}
+#ask{background:#f9fbfc;min-height:103px}#ask:focus{background:#fff}
+.actions{display:flex;align-items:center;gap:10px;margin-top:15px;flex-wrap:wrap}.actions .mut{margin-left:auto;font-size:12px}
+.note,.msg{font-size:13px;line-height:1.7;border-radius:10px;padding:11px 13px;align-items:flex-start}
+.note{background:#eff6fa;color:#405f75}.note .icon,.msg .icon{margin-top:2px;width:17px;height:17px}
+#demo,#busy{margin-bottom:14px}#busy{color:var(--teal);background:var(--pale)}
+#err{margin-bottom:18px;justify-content:space-between}.msg{overflow-wrap:anywhere}.msg .iconbtn{height:22px}
+#empty{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:7px;padding:22px 8px 30px}.emptyIcon{margin-bottom:6px;background:#f0f6f7;border:1px solid #d7e7e9;border-radius:18px;width:62px;height:62px;display:grid;place-items:center;color:#3e887f}.emptyIcon .icon{width:31px;height:31px;stroke-width:1.45}
+#empty p{max-width:430px}.steps{padding:0;list-style:none}.steps li{align-items:flex-start;gap:13px;line-height:1.8;padding:10px 0;color:var(--soft)}
+.num{display:inline-grid;place-items:center;flex:none;background:#e5f5f1;color:var(--teal);border-radius:50%;width:24px;height:24px;font:600 13px 'Segoe UI',sans-serif}
+#guide h3{margin:0 0 6px}#guide{margin:0 0 3px}.steps code,.mini{color:#2d5166;background:#f1f5f8;border:1px solid #e4ebef;padding:1px 5px;border-radius:5px;font-size:13px}
+article{display:flex;gap:14px;padding:15px 0;border-top:1px solid #e6ecef;align-items:flex-start}article:first-child{padding-top:2px;border-top:0}
+article>div{min-width:0;flex:1}article h3{font-size:14px;margin-bottom:3px}article p{color:var(--soft)}
+details{margin-top:7px}summary{color:var(--teal);cursor:pointer;font-size:13px}pre,.pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}article pre{font:13px/1.85 var(--mono);background:#f5f8fa;padding:12px;border-radius:8px;margin-top:7px}
+#advice,#repairBox{border-radius:12px;padding:17px;margin-top:12px;line-height:1.85}#advice{background:#ecf8f5}#diagnosis{margin-top:8px}#repairBox{background:#fff6e7;color:#704c18}#repairBox p{margin:6px 0 12px;font-size:13px}
+footer{margin-top:24px;font-size:12px;color:var(--mute)}footer .row{gap:6px}footer .icon{width:15px}
+.field{margin-top:16px}.field .mut{font-size:12px}.check{display:flex;align-items:flex-start;gap:8px;color:var(--soft);font-size:13px;font-weight:400;margin:16px 0}.check input{flex:none;width:16px;height:16px;margin:3px 0 0;accent-color:var(--teal)}
+.field input{font-size:14px}.field .monoInput{font-family:var(--mono)}.formBottom{border-top:1px solid var(--line);margin-top:16px;padding-top:18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.formBottom .plain{margin-left:auto}
+#apiStatus{margin-top:12px;font-size:13px;white-space:pre-line}#apiStatus:empty{display:none}
+#apiErr{margin:12px 0 0}#addrPreview{font:13px/1.7 var(--mono);color:#3d596b;display:block;margin-top:8px;overflow-wrap:anywhere}
+.endpoint{border-radius:11px;padding:14px 16px;background:#f4f7f9;margin-bottom:15px}.method{color:var(--teal);font:700 12px var(--mono);margin-right:7px}
+#connectionResult{margin:13px 0 0;line-height:1.7;font-size:14px}
+.guideList{display:grid;gap:14px}.guideList .row{align-items:flex-start;gap:11px}.guideList .icon{color:var(--teal);margin-top:2px}
+.guideList strong{display:block;font-size:14px;margin-bottom:3px;font-weight:600}
+.feed{padding:0;list-style:none}.feed li{align-items:baseline;padding:13px 0;border-top:1px solid var(--line);gap:18px}.feed li span{overflow-wrap:anywhere}.feed code{color:#5a7285;font-size:13px;flex:none}.feed .dot{align-self:flex-start;margin-top:8px;color:var(--teal)}
+.dialog{border:none;border-radius:18px;width:min(440px,92%);padding:26px;color:var(--ink);box-shadow:0 24px 95px #06273933}.dialog::backdrop{background:#12293c66;backdrop-filter:blur(3px)}.dialog h2{font-size:19px;margin-bottom:12px}.dialog .pre{color:var(--soft);line-height:1.9}.dialog .row{margin-top:23px;justify-content:flex-end}
+#launch{min-height:100svh;display:grid;place-content:center;padding:22px;background:radial-gradient(ellipse at top,#e2f4ee,transparent 63%)}
+.welcome{max-width:536px;padding:32px}.welcome .brand{margin-bottom:28px}.welcome h1{margin-bottom:10px}.welcome .steps{margin:20px 0}.welcome h1{font-size:23px}.welcome #lead{color:var(--soft)}
+#retry{margin-top:18px}input:disabled,select:disabled{opacity:.8}
+@media(max-width:1050px){.header-inner,main{width:calc(100% - 44px)}.header-inner{gap:26px}nav{gap:18px}.panel{padding:19px}.columns{gap:16px;grid-template-columns:320px minmax(0,1fr)}.config-grid{grid-template-columns:minmax(0,1.4fr) minmax(302px,1fr)}.stack{gap:16px}.actions .mut{margin-left:0;flex-basis:100%}.toolbar{gap:11px}.tab{gap:5px}.brand{font-size:18px}}
+@media(max-width:840px){.header-inner{flex-wrap:wrap;height:auto;padding-top:13px;gap:6px}.brand svg{width:31px;height:31px}nav{order:3;height:47px;flex-basis:100%;gap:30px}.tab{font-size:14px}.tab .icon{width:16px}.toolbar{font-size:12px}.columns{grid-template-columns:minmax(0,1fr)}.panel{padding:18px}.title{align-items:flex-start;margin-bottom:16px}.title h1{font-size:22px}.title p{font-size:13px}.header-inner,main{width:min(680px,calc(100% - 32px))}main{padding:21px 0}.title button{font-size:13px;flex:none;padding:7px 9px}.title button .icon{width:15px}#graphic svg{width:min(100%,360px);margin:auto}.devices{width:min(100%,360px);margin:auto}footer{display:block!important}footer>.mut{display:none}.config-grid .panel{padding:18px}.formBottom{gap:8px}.formBottom button{padding:8px 11px}}
+@media(max-width:475px){nav{justify-content:space-between;gap:5px}.tab{font-size:13px}.toolbar .divider,.toolbar .row span:not(.dot){display:none}.toolbar{gap:8px}.brand{font-size:17px}.title p{max-width:246px}.title button .icon{display:none}.actions button{font-size:13px;padding:9px 10px}.panel{padding:16px}.welcome{padding:23px}.formBottom button{flex:1;white-space:nowrap}.formBottom .plain{flex:0 1 auto}.formBottom button .icon{display:none}.subrow{flex-wrap:wrap}.hint,.mut{font-size:12px}}
+#connectionResult{padding:9px 12px;border-radius:8px}
+@media(min-width:841px) and (max-height:850px){
+ .header-inner{height:62px}main{padding-top:22px}.title{margin-bottom:16px}.title h1{font-size:24px}
+ .config-grid .panel{padding-block:18px}.config-grid .head{margin-bottom:12px}.field{margin-top:11px}
+ .config-grid label{margin-bottom:5px}.config-grid .hint{margin-top:5px}.check{margin:12px 0}
+ .formBottom{padding-top:14px;margin-top:13px}.config-grid .field input,.config-grid select{height:40px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M3 4h7v7H3zM14 4h7v4h-7zM3 15h7v5H3zM14 12h7v8h-7z"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 18h10m4 0h4M3 12h11m4 0h3M7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></symbol><symbol id="i-log" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.4-6L3 8.5M3 3v5.5h5.5M12 7v5l3 2"/></symbol><symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10M6.1 5.2a9 9 0 1 0 11.8 0"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v11H3V5a1 1 0 0 1 1-1M12 16v4M8 20h8M6.5 10h3l1.5-3 2 6 1.5-3h3"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol><symbol id="i-connect" viewBox="0 0 24 24"><path d="M9.5 14.5l5-5M7 10l-2.8 2.8a5 5 0 0 0 7 7L14 17M10 7l2.8-2.8a5 5 0 1 1 7 7L17 14"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 10A8 8 0 0 0 6 6L3.5 9M3.5 4v5h5M4 14a8 8 0 0 0 14 4l2.5-3m0 5v-5h-5"/></symbol><symbol id="i-chip" viewBox="0 0 24 24"><path d="M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></symbol><symbol id="i-spark" viewBox="0 0 24 24"><path d="m10 4 2.3 6.7L19 13l-6.7 2.3L10 22l-2.3-6.7L1 13l6.7-2.3zM19 2v6m-3-3h6"/></symbol><symbol id="i-note" viewBox="0 0 24 24"><path d="M15 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-9M10 15l1-4L20 2l3 3-9 9z"/></symbol><symbol id="i-scan" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3M4 12h5l2-4 2.5 8 2-4H20"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 12h8m-8 4h5"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 10V8a6 6 0 0 1 12 0v2M5 10h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1m7 5v2"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12Q12-4 22 12 12 28 2 12M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></symbol><symbol id="i-hide" viewBox="0 0 24 24"><path d="m3 3 18 18M9 5q7-2 13 7l-3 4M5 8l-3 4q7 10 14 6m-6-8a3 3 0 0 0 4 4"/></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M4 3h13l4 4v13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1M8 3v6h8V3M7 21v-8h10v8"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><path d="M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M12 11v5m0-9v.2"/></symbol><symbol id="i-wrench" viewBox="0 0 24 24"><path d="M20 4a6 6 0 0 1-7 8L5 20a2 2 0 0 1-3-3l8-8a6 6 0 0 1 8-7l-4 4 3 3z"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7L10 22l10-12h-7z"/></symbol><symbol id="i-box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7 4.7l10 5.2"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><path d="M11 13a6 6 0 1 1 3 3L9 21H3v-5l8-8M16 7h.1"/></symbol><symbol id="i-spinner" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9"/></symbol></svg>
+<div id="launch"><section class="panel welcome"><div class="brand"><svg viewBox="0 0 38 38" aria-hidden="true"><rect x="1" y="1" width="36" height="36" rx="11" fill="#007c70"/><path d="M7 19h7l3-9 5 18 3-9h6" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Rescue Agent</div>
+<h1 id="launchTitle">请先启动工作机</h1><p id="lead">直接打开 ui.html 无法连接本机服务。请按以下步骤打开工作台，再填写 API Key。</p>
+<ol class="steps" id="launchSteps"><li><span class="num">1</span><span>将工作机压缩包<strong>完整解压</strong>。如果已经解压，请回到 <code>app</code> 文件夹的上一级。</span></li>
+<li><span class="num">2</span><span>双击 <code>Start.cmd</code>，保留打开的控制台窗口。</span></li>
+<li><span class="num">3</span><span>在自动打开的网页中点击<strong>「模型配置」</strong>。如果网页没有打开，请复制控制台显示的完整本机链接。</span></li></ol>
+<div class="note" id="launchNote"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span>测试 API 无需接入 PE 设备，也不用启动演练端。</span></div>
+<button class="primary" id="retry" hidden><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> 重新连接</button></section></div>
+<div id="app" hidden>
+<header><div class="header-inner"><div class="brand"><svg viewBox="0 0 38 38" aria-hidden="true"><rect x="1" y="1" width="36" height="36" rx="11" fill="#007c70"/><path d="M7 19h7l3-9 5 18 3-9h6" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Rescue Agent</div>
+<nav aria-label="工作台">
+<button class="tab on" id="navHome" data-page="home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg> 诊断工作台</button>
+<button class="tab" id="navModel" data-page="modelPanel"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg> 模型配置</button>
+<button class="tab" id="navLog" data-page="logPanel"><svg class="icon" aria-hidden="true"><use href="#i-log"/></svg> 操作记录</button>
+</nav>
+<div class="toolbar"><div class="row" title="工作机本地服务正在运行"><i class="dot"></i><span>本地服务在线</span></div><div class="divider"></div><button class="plain" id="exit" title="关闭工作台"><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg> 退出</button></div>
+</div></header>
 <main>
-<div>
-<section>
-<div class="row"><h2>连接 PE 设备</h2><span class="badge right" id="state">未配对</span></div>
-<p class="mut" id="status"></p>
-<div id="choose">
-<label>工作机监听地址<select id="ip"></select></label>
-<p class="mut">两台电脑请选择同一受信任局域网的地址。单机演练选 127.0.0.1。</p>
-<div class="row"><button class="primary" id="listen">开启配对</button><button id="exit">关闭工作台</button></div></div>
+<div class="msg" id="err" role="alert" data-tone="bad" hidden><span id="errorText"></span><button id="dismiss" class="iconbtn" aria-label="关闭提示"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+<section id="home">
+<div class="title"><div><h1>Windows 启动排查</h1><p id="subtitle">连接故障机，检查离线系统与引导配置。</p></div><button id="shortcut" data-page="modelPanel"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg> 配置模型 API</button></div>
+<div class="columns">
+<div class="stack">
+<section class="panel">
+<div class="between head"><h2><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg> 设备连接</h2><span class="badge" id="stateBadge"><i class="dot"></i><span id="state">未连接</span></span></div>
+<div id="graphic">
+<svg viewBox="0 0 320 111" aria-hidden="true">
+<defs>
+<linearGradient id="glass" x1="0" y1="0" x2=".9" y2="1"><stop stop-color="#175965"/><stop offset="1" stop-color="#123340"/></linearGradient>
+<linearGradient id="metal" x1="0" y1="0" x2=".15" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#adc9cd"/></linearGradient>
+<linearGradient id="secondary" x2=".7" y2="1"><stop stop-color="#f3fafa"/><stop offset="1" stop-color="#bbdadc"/></linearGradient>
+</defs>
+<ellipse cx="79" cy="94" rx="54" ry="5" fill="#477680" opacity=".13"/>
+<ellipse cx="240" cy="94" rx="54" ry="5" fill="#477680" opacity=".13"/>
+<g stroke="#75b7b1" stroke-width="2" stroke-linecap="round" fill="none" class="trail"><path d="M121 60h78"/></g>
+<g stroke="#4c7984" stroke-width="1.4" stroke-linejoin="round">
+<path d="M72 76h16l3 13H69z" fill="url(#metal)"/><rect x="59" y="88" width="42" height="4" rx="2" fill="#dfefef"/>
+<rect x="32" y="24" width="96" height="59" rx="6" fill="url(#metal)"/>
+<rect x="36" y="28" width="88" height="48" rx="3" fill="url(#glass)" stroke="none"/>
+<path d="M36 31q0-3 3-3h38L49 76H36z" fill="#ffffff" opacity=".06" stroke="none"/>
+<path d="M52 53h15l6-11 8 22 6-15 3 4h17" fill="none" stroke-width="2.7" stroke-linecap="round" stroke="#5bedd2"/>
+<rect x="199" y="32" width="83" height="55" rx="6" fill="#527682"/>
+<rect x="203" y="36" width="75" height="47" rx="2" fill="url(#secondary)"/>
+<path d="M190 87h101c0 3-3 6-7 6h-87q-6 0-7-6Z" fill="url(#metal)"/><path d="M230 88h21" stroke-width="2"/>
+</g><g id="peerGlyph" stroke="#56828a" stroke-width="2" stroke-linecap="round" fill="none"><path d="m226 54 7 6-7 6m12 0h14"/></g>
+<circle cx="161" cy="60" r="14" fill="#fff" stroke="#b5dbd5"/>
+<g fill="none" stroke="#008775" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M154 57h13l-3-3m4 9h-13l3 3"/></g>
+</svg><div class="devices"><span>工作机 A</span><span id="peerTitle">故障机 B</span></div></div>
+<div id="choose"><div class="between"><label for="ip">工作机监听地址</label><button id="refresh" class="text" title="刷新地址"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> 刷新</button></div>
+<div class="select"><select id="ip"></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></div>
+<button class="primary full" id="listen"><svg class="icon" aria-hidden="true"><use href="#i-connect"/></svg> 开启配对</button></div>
 <div id="linked" hidden>
-<p>工作机 A　<code id="addr"></code></p>
-<p id="peerrow">故障机 B　<code id="peer"></code></p>
+<div class="subrow">工作机 A<code id="addr"></code></div>
+<div class="subrow" id="peerrow">故障机 B<code id="peer"></code></div>
 <div id="pending" hidden>
-<div class="mut">把下方 A 码填到 PE 窗口</div>
-<code id="code" class="code"></code>
-<label>再输入 PE 窗口显示的 B 码<input id="peerCode" maxlength="8" inputmode="numeric" autocomplete="off" placeholder="8 位数字"></label>
-<button class="primary" id="pair">确认配对</button>
+<p class="mut">在 B 端输入以下 A 码</p><code id="code"></code>
+<label for="peerCode">B 端配对码</label><input id="peerCode" maxlength="8" inputmode="numeric" autocomplete="off" placeholder="8 位数字">
+<button class="primary full" id="pair">确认配对</button></div>
+<button id="disconnect" class="full">结束连接</button>
 </div>
-<p><button id="disconnect">结束连接</button></p></div>
+<p id="status" role="status"></p>
 </section>
-<section>
-<h2>模型 API</h2>
-<p class="mut">本地排查无需配置。密钥只用于向你指定的服务鉴权，不写入应用配置，刷新后请重新填写。</p>
-<label>接口格式<select id="protocol"><option value="chat">Chat Completions 兼容接口</option><option value="responses">Responses</option><option value="messages">Anthropic Messages</option></select></label>
-<label>API URL<input type="url" id="url" placeholder="https://服务地址/v1" autocomplete="off" spellcheck="false"></label>
-<p class="mut">填写服务商提供的 Base URL 或完整接口地址。远程须 HTTPS，HTTP 仅限本机。</p>
-<label>模型 ID<input id="model" placeholder="填写服务商列出的实际模型 ID" autocomplete="off" spellcheck="false"></label>
-<label>API Key<input type="password" id="key" autocomplete="off" placeholder="无需鉴权的本地模型可留空"></label>
-<button id="test">测试 API</button>
-<p id="apiStatus" class="mut">仅发送一次连接测试，可能产生少量费用。</p>
-</section>
+<section class="panel"><div class="model-row">
+<div class="between head"><h2><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg> AI 模型</h2><span class="badge" id="modelBadge">未配置</span></div>
+<p id="modelName" hidden></p><p class="mut" id="modelDesc">随时可以配置并测试模型。使用本地检查无需密钥。</p>
+<button data-page="modelPanel" class="text"><span id="modelLink">配置模型</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+</div></section>
 </div>
-<div>
-<section>
-<div class="row"><h2>Windows 启动排查</h2><span class="right badge" id="type">未连接</span></div>
-<div id="demo" class="box warning" hidden>演练模式　正在使用虚拟磁盘数据，连接和 API 请求仍然真实。</div>
-<div id="guide" class="box">单机演练<br>① 左侧选 127.0.0.1，点「开启配对」。<br>② 双击 U 盘端的 Demo.cmd，回车连接。<br>③ 两边互填配对码，再选检查方式。<p class="mut">连接真实电脑时，先选择工作机的内网 IP，再到另一台电脑的 WinPE 中运行 RescuePE.exe 并输入该 IP。</p></div>
-<textarea id="ask" maxlength="800" placeholder="简述电脑故障，请勿输入密码、恢复密钥或个人文件内容。">Windows 无法启动，提示 0xc000000f。请检查离线系统和引导配置，尽量保留原系统。</textarea>
-<div class="row"><button id="scan" class="primary">本地只读排查</button><button id="ai">让 AI 排查</button></div>
-<p class="mut">本地模式不访问模型。AI 模式会向所填 URL 发送症状和必要的分区、引导检查摘要，请先确认服务可信并获得设备所有者许可。</p>
-<div id="busy" role="status" hidden></div>
+<div class="stack">
+<section class="panel">
+<div class="between head"><h2><svg class="icon" aria-hidden="true"><use href="#i-note"/></svg> 故障描述</h2><span class="mut" id="counter"></span></div>
+<div class="msg" data-tone="wait" id="demo" hidden><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span>演练模式使用虚拟磁盘。模型请求仍会发送到已配置的 API。</span></div>
+<textarea id="ask" rows="3" aria-label="故障描述" maxlength="800" placeholder="描述开机时的现象、错误代码等。请勿输入密码或恢复密钥。">Windows 无法启动，提示 0xc000000f。请检查离线系统和引导配置，尽量保留原系统。</textarea>
+<div class="actions"><button class="primary" id="scan"><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg> 本地只读排查</button><button id="ai"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg> 让 AI 排查</button><span class="mut" id="why"></span></div>
 </section>
-<section>
-<h2>检查结果</h2>
-<div id="results"></div>
-<div id="advice" hidden><h3>模型意见</h3><div class="box pre" id="diagnosis"></div></div>
-<div id="repairBox" class="box warning" hidden>
-<h3>可请求重建 UEFI 引导</h3>
-<p id="risk">仅适用于已核实目标的单系统电脑。请先备份重要文件并准备好可能需要的 BitLocker 恢复密钥。操作会修改 EFI 文件，不创建固件启动项。</p>
-<p id="practice" hidden>演练只会改变虚拟状态。在 B 端输入 YES 后，可再次点击「本地只读排查」验证结果。</p>
-<button class="danger" id="repair">向 PE 申请修复</button></div>
+<section class="panel" id="output">
+<div class="between head"><h2><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg> 检查结果</h2><button class="text" data-page="logPanel"><svg class="icon" aria-hidden="true"><use href="#i-log"/></svg> 操作记录</button></div>
+<div id="busy" class="activity note" role="status" hidden><svg class="icon spin" aria-hidden="true"><use href="#i-spinner"/></svg><span id="busyText"></span></div>
+<div id="guide">
+<h3 id="guideTitle">首次使用，试试单机演练</h3><ol id="steps" class="steps"></ol>
+</div>
+<div id="empty" hidden><div class="emptyIcon"><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg></div><h3 id="emptyTitle">等待首次排查</h3><p class="mut" id="emptyText"></p></div>
+<div id="results" aria-live="polite"></div>
+<div id="advice" hidden><h3 class="row green"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg> 模型意见</h3><div class="pre" id="diagnosis"></div></div>
+<div id="repairBox" hidden>
+<h3 id="repairTitle">可申请重建 UEFI 引导</h3>
+<p id="risk">此操作会写入 EFI 分区。确认是已核实的单系统设备，已备份重要文件并准备好可能需要的 BitLocker 恢复密钥。</p>
+<p id="practice">仅改变演练数据。提交后在 B 端输入 YES，再执行一次本地排查验证。</p>
+<button class="warnbtn" id="repair"><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg> 向 PE 申请修复</button>
+</div>
+</section></div></div>
 </section>
-<section><details open><summary>操作记录</summary><div id="journal" class="pre"></div></details></section>
-<p class="mut">本工具不提供远程终端、任意文件访问或无人值守写入。重启后请现场确认能否进入 Windows。</p>
-</div></main>
-<dialog id="confirm"><h2 id="title"></h2><div class="pre" id="detail"></div><div class="row"><button id="back">取消</button><button class="primary" id="submit">确认</button></div></dialog>
+<section id="modelPanel" hidden>
+<div class="title"><div><h1>模型配置</h1><p>填写模型服务商提供的接口信息。无需配对设备即可测试。</p></div><button data-page="home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg> 返回工作台</button></div>
+<div class="columns config-grid">
+<section class="panel">
+<div class="between head"><h2><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg> 接口设置</h2><span class="badge" id="savedState">未配置</span></div>
+<div class="field"><label for="protocol">接口协议</label><div class="select"><select id="protocol"><option value="chat">Chat Completions 兼容接口</option><option value="responses">Responses</option><option value="messages">Anthropic Messages</option></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></div></div>
+<div class="field"><label for="url">API 地址</label><input type="url" id="url" class="monoInput" placeholder="https://example.com/v1" autocomplete="off" spellcheck="false">
+<p class="hint">支持 Base URL 或完整接口地址。远程接口使用 HTTPS，本机服务可用 HTTP。</p></div>
+<div class="field"><label for="model">模型 ID</label><input id="model" placeholder="填写服务商列出的模型 ID" maxlength="200" autocomplete="off" spellcheck="false"></div>
+<div class="field"><div class="between"><label for="key">API Key</label><button id="removeKey" class="text" hidden>本次不使用密钥</button></div>
+<div class="secret"><input id="key" type="password" maxlength="4096" placeholder="输入密钥，免鉴权服务可留空" autocomplete="off" spellcheck="false"><button class="iconbtn" id="showKey" aria-label="显示密钥" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button></div>
+<p class="hint" id="keyHint">密钥只在本次启动期间有效。重启工作机后需要重新填写。</p></div>
+<label class="check"><input type="checkbox" id="remember" checked>下次启动记住协议、地址和模型 ID</label>
+<div id="apiErr" role="alert" class="msg" data-tone="bad" hidden></div>
+<div class="formBottom"><button class="primary" id="test"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg><span id="testLabel">测试连接</span></button><button id="save"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg> 保存配置</button><button class="plain" id="forget">清空配置</button></div>
+<div class="msg" role="status" id="apiStatus"></div>
+</section>
+<div class="stack"><section class="panel">
+<div class="between head"><h2><svg class="icon" aria-hidden="true"><use href="#i-connect"/></svg> 连接测试</h2><span class="badge" id="testBadge">待测试</span></div>
+<div class="endpoint"><span class="method">POST</span><span class="mut">实际请求地址</span><code id="addrPreview">等待填写 API 地址</code></div>
+<p class="mut" id="testHelp">测试会向所填地址发送一条简短请求，可能产生少量费用。不会发送设备信息。</p>
+<p id="connectionResult" role="status" hidden></p></section>
+<section class="panel"><div class="head"><h2><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg> 配置提示</h2></div>
+<div class="guideList">
+<div class="row"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><div><strong>选择正确的协议</strong><p class="mut" id="protocolHint"></p></div></div>
+<div class="row"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><div><strong>保护你的密钥</strong><p class="mut">仅使用信任的服务商。不要把密钥写到 API 地址或故障描述中。</p></div></div>
+<div class="row"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg><div><strong>开始 AI 排查</strong><p class="mut">保存配置后回到诊断工作台，完成设备配对。每次向模型发送诊断摘要前都会请你确认。</p></div></div></div>
+</section></div></div>
+</section>
+<section id="logPanel" hidden>
+<div class="title"><div><h1>操作记录</h1><p>查看当前工作台的配对、检查和修复记录。</p></div><button data-page="home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg> 返回工作台</button></div>
+<section class="panel"><div class="between head"><h2><svg class="icon" aria-hidden="true"><use href="#i-log"/></svg> 会话记录</h2><span class="mut" id="logCount"></span></div>
+<div id="noLogs"><p class="mut">还没有操作记录。开始配对或测试模型后，记录会显示在这里。</p></div>
+<ol class="feed" id="journal"></ol></section>
+</section>
+<footer class="between"><span class="row"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg> 写入磁盘前需在故障机上再次确认</span><span class="mut">Rescue Agent 1.1　·　WinPE x64　·　预览版</span></footer>
+</main></div>
+<dialog id="confirm" class="dialog"><h2 id="title"></h2><div class="pre" id="detail"></div><div class="row"><button id="back">取消</button><button class="primary" id="submit">确认</button></div></dialog>
 <script>
-const $=id=>document.getElementById(id),token=location.hash.slice(1)
-let v={},last="",seq=0,displayed=0,action=null
-function cfg(){return {Protocol:$('protocol').value,URL:$('url').value.trim(),Key:$('key').value,Model:$('model').value.trim()}}
-function error(s){$('err').hidden=!s;$('err').textContent=s}
+'use strict';
+const $=id=>document.getElementById(id),token=location.hash.slice(1);
+const set=(id,text)=>{if($(id).textContent!==String(text))$(id).textContent=text};
+const show=(id,yes)=>$(id).hidden=!yes;
+const badge=(id,text,tone='')=>{set(id,text);$(id).dataset.tone=tone};
+const validOrigin=location.protocol==='http:'&&location.hostname==='127.0.0.1'&&/^[a-f0-9]{64}$/.test(token);
+let v={},page='home',seq=0,displayed=0,action=null,poll,closed=false,off=false,failures=0;
+let dirty=false,loaded=-1,skipKey=false,keyOrigin='',testId='',testingSince=0,lastReport='',lastLog='',lastGuide='',oldNet='',saving=false;
+const labels={chat:'Chat Completions',responses:'Responses',messages:'Anthropic Messages'};
+const suffixes={chat:'/chat/completions',messages:'/messages',responses:'/responses'};
+const configFields=['url','model','key','protocol','remember'];
+function feedback(id,text='',tone=''){
+  $(id).dataset.tone=tone;set(id,text);show(id,!!text);
+}
+function err(message=''){set('errorText',message);show('err',!!message)}
+function modal(title,detail,fn,button='确认'){
+  action=fn;set('title',title);set('detail',detail);set('submit',button);$('confirm').showModal()
+}
+$('back').onclick=()=>$('confirm').close();
+$('submit').onclick=()=>{const fn=action;$('confirm').close();fn?.()};
+$('confirm').onclose=()=>{action=null};
+$('dismiss').onclick=()=>err();
+function navigate(next){
+  page=next;err();for(const p of ['home','modelPanel','logPanel'])show(p,p===next);
+  for(const btn of document.querySelectorAll('nav button')){
+    const active=next===btn.dataset.page;btn.classList.toggle('on',active);
+    if(active)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current')
+  }
+  conceal();window.scrollTo(0,0)
+}
+for(const btn of document.querySelectorAll('[data-page]'))btn.onclick=()=>navigate(btn.dataset.page);
+function offline(text){
+  if(off||closed)return;
+  off=true;clearInterval(poll);$('key').value='';$('confirm').close();show('app',false);show('launch',true);
+  set('launchTitle','工作台未连接');set('lead',text);show('retry',true);show('launchSteps',true);show('launchNote',true);
+  $('launchNote').lastElementChild.textContent='若正在修复，请先在 PE 窗口核实结果，避免重复执行。'
+}
+$('retry').onclick=()=>location.reload();
+async function request(Action,extra={}){
+  if(!validOrigin||off||closed)return false;
+  const n=++seq,localForm=['test','save','forget'].includes(Action);
+  try{
+    if(Action!=='status')err();
+    const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+      body:JSON.stringify({Action,...extra}),cache:'no-store',signal:AbortSignal.timeout(5000)});
+    if(!r.ok){offline('本机链接已失效，请从正在运行的控制台复制完整地址。');return false}
+    const d=await r.json();failures=0;
+    if(d.Error){if(localForm)feedback('apiErr',d.Error,'bad');else err(d.Error);return false}
+    if(!d.Profile){offline('当前工作台版本不匹配。请退出旧窗口，再启动新版。');return false}
+    if(n>displayed&&!off&&!closed){displayed=n;paint(d)}
+    return true;
+  }catch(e){
+    if(Action==='exit'&&closed)return true;
+    if(Action!=='status'||!v.State||++failures>=2)offline('本机服务未响应。请检查 Start.cmd 控制台是否仍在运行。');
+    return false;
+  }
+}
+function resolved(){
+  const raw=$('url').value.trim(),suffix=suffixes[$('protocol').value];
+  if(!raw)return {reason:'等待填写 API 地址'};
+  let u;try{u=new URL(raw)}catch{return {reason:'地址需要包含 https:// 或本机 http://'}}
+  if(u.username||u.password||u.search||u.hash)return {reason:'不要在地址中填写账号、密钥、参数或片段'};
+  if(u.protocol!=='https:'&&!(u.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)))return {reason:'非本机模型服务必须使用 HTTPS'};
+  let path=u.pathname.replace(/\/+$/,'')||'/v1';
+  if(/\/(chat\/completions|messages|responses)$/.test(path)&&!path.endsWith(suffix))return {reason:'接口路径与所选协议不一致'};
+  u.pathname=path.endsWith(suffix)?path:path+suffix;
+  return {url:u.href,origin:u.origin}
+}
+function conceal(){
+  $('key').type='password';$('showKey').setAttribute('aria-pressed','false');
+  $('showKey').setAttribute('aria-label','显示密钥');$('showKey').querySelector('use').setAttribute('href','#i-eye');
+}
+$('showKey').onclick=()=>{
+  if($('key').type==='text')return conceal();
+  $('key').type='text';$('showKey').setAttribute('aria-pressed','true');
+  $('showKey').setAttribute('aria-label','隐藏密钥');$('showKey').querySelector('use').setAttribute('href','#i-hide');
+};
+function sameService(){
+  const c=v.Profile?.Settings;
+  return !!c&&c.URL===$('url').value.trim()&&c.Protocol===$('protocol').value;
+}
+function useKey(){return !!v.Profile?.HasKey&&sameService()&&!skipKey&&!$('key').value}
+function config(){
+  return {Protocol:$('protocol').value,URL:$('url').value.trim(),Model:$('model').value.trim(),Key:$('key').value.trim(),UseSavedKey:useKey(),Revision:loaded}
+}
+function fillForm(p){
+  dirty=false;loaded=p.Revision;skipKey=false;keyOrigin='';conceal();
+  $('url').value=p.Settings?.URL||'';$('protocol').value=p.Settings?.Protocol||'chat';
+  $('model').value=p.Settings?.Model||'';$('key').value='';$('remember').checked=p.Settings?p.Remembered:true;
+  feedback('apiErr',p.Warning,'bad');updateDraft()
+}
+function updateDraft(){
+  const p=v.Profile,target=resolved(),protocol=$('protocol').value;
+  set('addrPreview',target.url||target.reason);
+  $('addrPreview').style.color=!target.url&&$('url').value?'var(--danger)':'';
+  set('protocolHint',({chat:'服务商标注「OpenAI 兼容」时通常选此项。请求路径以 /chat/completions 结尾。',responses:'选择支持 Responses 的模型服务。请求路径以 /responses 结尾。',messages:'使用 Anthropic Messages 格式，密钥会通过 x-api-key 发送。'})[protocol]);
+  show('removeKey',!!p?.HasKey&&sameService()&&!$('key').value);
+  set('removeKey',skipKey?'使用已保存的密钥':'本次不使用密钥');
+  $('key').placeholder=useKey()?'本次启动已配置密钥，输入可替换':'输入密钥，免鉴权服务可留空';
+  const changed=!!p?.HasKey&&!sameService()&&!$('key').value;
+  const hint=changed?'接口已变更，不会带上原服务的密钥。':p?.NeedsKey&&!$('key').value?'工作台已重启，请重新填写 API Key 并保存。':'密钥只在本次启动期间有效，重启工作机后需重新填写。';
+  set('keyHint',hint);
+  badge('savedState',dirty?'有未保存的修改':p?.NeedsKey?'需补充密钥':p?.Settings?'已保存':'未配置',dirty||p?.NeedsKey?'wait':p?.Settings?'good':'');
+}
+function markEdit(){
+  dirty=true;testId='';feedback('apiStatus');feedback('apiErr');feedback('connectionResult');badge('testBadge','待测试');updateDraft();
+}
+for(const id of configFields)$(id).addEventListener('input',()=>{
+  const origin=resolved().origin;
+  if(id==='key')keyOrigin=$('key').value?(origin||''):'';
+  markEdit()
+});
+$('url').onblur=()=>{if($('key').value&&!keyOrigin)keyOrigin=resolved().origin||''};
+$('removeKey').onclick=()=>{skipKey=!skipKey;markEdit()};
+function validateForm(){
+  const target=resolved(),c=config();
+  let reason='',id='url';
+  if(!target.url)reason=c.URL?target.reason:'请填写 API 地址。';
+  else if(!c.Model){reason='请填写服务商提供的模型 ID。';id='model'}
+  else if(c.Key&&keyOrigin&&keyOrigin!==target.origin){reason='服务地址已变化。请清空并重新输入此服务的密钥。';id='key'}
+  else if(v.Profile.NeedsKey&&sameService()&&!c.Key){reason='请补充本次启动所需的 API Key。免鉴权时请先清空旧配置。';id='key'}
+  if(reason){feedback('apiErr',reason,'bad');$(id).focus();return false}
+  feedback('apiErr');return true
+}
+function paintTest(){
+  if(!testId)return;
+  if(v.Test?.Id===testId){
+    const t=v.Test;testId='';
+    const tone=t.OK?'good':'bad',date=t.Ms<1000?t.Ms+' ms':(t.Ms/1000).toFixed(1)+' 秒';
+    badge('testBadge',t.OK?'已连通':'连接失败',tone);
+    feedback('connectionResult',t.Message+' · '+date,tone);
+    feedback('apiStatus',t.OK?'连接成功'+(dirty?'，请保存配置后再使用。':'。'):t.Message,tone);
+  }else if(Date.now()-testingSince>35000||!v.Busy){
+    testId='';badge('testBadge','请重试','wait');feedback('apiStatus','本次测试未取得结果，请重新测试。','wait')
+  }else{
+    const secs=Math.floor((Date.now()-testingSince)/1000);
+    set('apiStatus','正在等待模型返回，已用时 '+secs+' 秒，最多 30 秒。')
+  }
+}
+$('test').onclick=async()=>{
+  if(!validateForm())return;
+  testId=crypto.randomUUID();testingSince=Date.now();$('test').disabled=true;
+  badge('testBadge','测试中','wait');feedback('connectionResult');feedback('apiStatus','正在连接模型服务…','wait');
+  if(!await request('test',{Config:config(),Id:testId})){
+    testId='';badge('testBadge','未完成','bad');feedback('apiStatus');$('test').disabled=false
+  }
+};
+$('save').onclick=async()=>{
+  if(!validateForm())return;
+  const c=config();saving=true;$('save').disabled=true;
+  const ok=await request('save',{Config:c,Remember:$('remember').checked});
+  saving=false;
+  if(ok){
+    fillForm(v.Profile);
+    feedback('apiStatus',v.Profile.Remembered?'配置已保存。下次启动会记住协议、地址和模型 ID。':'配置已应用，仅本次启动有效。','good')
+  }
+  $('save').disabled=!!v.Busy
+};
+$('forget').onclick=()=>modal('清空模型配置？','将删除本机保存的模型设置，并清除本次启动的密钥。',async()=>{
+  if(await request('forget')){fillForm(v.Profile);feedback('connectionResult');badge('testBadge','待测试');feedback('apiStatus','已清空配置。','good')}
+},'清空配置');
+function renderProfile(p){
+  const ready=!!p.Settings&&!p.NeedsKey;
+  if(loaded!==p.Revision){
+    if(!dirty||saving)fillForm(p);
+    else feedback('apiErr','配置已在其他页面更新，请刷新工作台后再操作。','bad');
+  }
+  badge('modelBadge',p.NeedsKey?'待补密钥':p.Verified?'已验证':p.Settings?'已配置':'未配置',p.NeedsKey?'wait':ready?'good':'');
+  show('modelName',!!p.Settings);set('modelName',p.Settings?.Model||'');set('modelLink',p.Settings?'管理模型配置':'前往模型配置');
+  set('modelDesc',p.NeedsKey?'模型地址已恢复。补充密钥后即可使用。':ready?labels[p.Settings.Protocol]+' · '+(p.HasKey?'本次已设置密钥':'未使用密钥'):'可单独测试模型连接。使用本地检查无需配置 API。');
+  for(const id of [...configFields,'save','test','forget','removeKey'])$(id).disabled=!!v.Busy||saving;
+  set('testLabel',testId?'测试中…':'测试连接');
+  $('test').querySelector('svg').classList.toggle('spin',!!testId);
+  $('test').querySelector('use').setAttribute('href',testId?'#i-spinner':'#i-bolt');
+}
+
+function make(tag,text,cls=''){const el=document.createElement(tag);el.className=cls;el.textContent=text;return el}
+function guidance(){
+  const idle=v.State==='idle',local=(idle?$('ip').value:v.Address)==='127.0.0.1';
+  const start=v.State==='listening',pending=v.State==='pending';
+  set('peerTitle',v.Demo||(!idle&&local)?'演练端 B':'故障机 B');
+  const key=[v.State,local,v.Addresses?.length].join('-');
+  if(lastGuide===key)return;
+  lastGuide=key;
+  set('guideTitle',pending?'完成双向确认':start?'等待另一端连接':local?'首次使用，试试单机演练':'连接另一台电脑');
+  const list=pending?
+    ['将本页显示的 A 码输入 B 端窗口，按回车。','把 B 端显示的 8 位数字填入左侧配对框。','核对身份后点击「确认配对」。']:
+    local?['选择 127.0.0.1，点击「开启配对」。','在 U 盘端文件夹中双击 Demo.cmd，按回车连接。','两端互填配对码，即可开始模拟排查。']:
+    ['选择工作机的内网地址，点击「开启配对」。','让故障机从 WinPE 启动，运行 RescuePE.exe。','在故障机上输入工作机 IP，并在两端互填配对码。'];
+  if(start)list.shift();
+  $('steps').replaceChildren(...list.map((s,i)=>{
+    const el=document.createElement('li'),body=document.createElement('span');
+    s.split(/(127\.0\.0\.1|Demo\.cmd|RescuePE\.exe)/g).forEach((part,j)=>body.append(j%2?make('code',part):part));
+    el.append(make('span',String(i+1),'num'),body);return el
+  }));
+}
+function reports(d){
+  const key=JSON.stringify(d.Reports);
+  if(lastReport!==key){
+    lastReport=key;$('results').replaceChildren(...d.Reports.map((r,i)=>{
+      const card=make('article',''),body=make('div','');
+      const tag=make('span',String(i+1),'num');
+      const h=make('h3',({volumes:'磁盘和分区',windows:'Windows 定位',boot:'启动配置',repair:'修复反馈'})[r.Op]||'结果');
+      const p=make('p',r.Summary,r.OK?'':'red');
+      body.append(h,p);
+      if(r.Facts?.length){
+        const details=make('details','');details.open=r.Op==='boot'||r.Op==='repair';
+        details.append(make('summary','查看检查明细'),make('pre',r.Facts.join('\n')));body.append(details)
+      }
+      card.append(tag,body);return card
+    }))
+  }
+  const on=d.State==='ready',has=d.Reports.length>0;
+  show('busy',!!d.Busy&&d.Busy!=='正在测试模型连接');set('busyText',d.Busy);
+  show('guide',!has&&!on);show('empty',!has&&on&&!d.Busy);
+  set('emptyText',d.Demo?'点击「本地只读排查」即可检查虚拟磁盘，不会修改本机。':'选择检查方式后，将在此显示分区、系统目录和引导配置。');
+  show('advice',!!d.Diagnosis);set('diagnosis',d.Diagnosis);
+  show('repairBox',on&&!d.Busy&&d.CanRepair);show('risk',!d.Demo);show('practice',d.Demo);
+  set('repairTitle',d.Demo?'演练 · 模拟重建 UEFI 引导':'可申请重建 UEFI 引导');
+  const events=JSON.stringify(d.Events);
+  if(lastLog!==events){
+    lastLog=events;show('noLogs',!d.Events.length);set('logCount',d.Events.length+' 条记录');
+    $('journal').replaceChildren(...d.Events.slice().reverse().map(e=>{
+      const row=make('li','');row.append(make('code',e.Time),make('i','','dot'),make('span',e.Text));return row
+    }))
+  }
+}
 function paint(d){
- const prev=v;v=d;const on=d.State==='ready',busy=!!d.Busy;
- if(!$('ip').options.length)for(const a of d.Addresses)$('ip').add(new Option(a+(a==='127.0.0.1'?'（单机演练）':''),a))
- $('state').textContent=({idle:'未连接',listening:'等待设备',pending:'等待确认',ready:'已连接'})[d.State]
- $('status').textContent=d.Status
- $('choose').hidden=d.State!=='idle';$('linked').hidden=!$('choose').hidden
- $('pending').hidden=d.State!=='pending';$('addr').textContent=d.Address;$('code').textContent=d.Code
- $('peerrow').hidden=!d.Peer;$('peer').textContent=d.Peer
- if(prev.Code!==d.Code)$('peerCode').value=''
- $('exit').disabled=$('listen').disabled=busy;$('disconnect').disabled=busy;$('scan').disabled=$('ai').disabled=busy||!on;
- $('test').disabled=busy;$('guide').hidden=on
- $('type').textContent=on?(d.Demo?'演练数据':'真实 PE'):'未连接';$('demo').hidden=!d.Demo;
- $('busy').hidden=!busy;$('busy').textContent=d.Busy;
- if(d.APIStatus)$('apiStatus').textContent=d.APIStatus
- $('advice').hidden=!d.Diagnosis;$('diagnosis').textContent=d.Diagnosis
- $('repairBox').hidden=!on||busy||!d.CanRepair
- $('risk').hidden=d.Demo;$('practice').hidden=!d.Demo
- const key=JSON.stringify(d.Reports)
- if(key!==last){
- last=key;const c=$('results');c.replaceChildren()
- if(!d.Reports?.length){const p=document.createElement('p');p.className='mut';p.textContent='尚无结果。连接后点击上方按钮开始。';c.append(p)}
- for(const r of d.Reports||[]){
- const card=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p')
- h.textContent=({volumes:'磁盘和分区',windows:'Windows 定位',boot:'启动配置',repair:'修复反馈'})[r.Op]||'结果'
- p.textContent=r.Summary;if(!r.OK)p.className='error';card.append(h,p)
- if(r.Facts?.length){const pre=document.createElement('pre');pre.textContent=r.Facts.join('\n');card.append(pre)}
- c.append(card)
- }}
- let log=(d.Events||[]).map(e=>e.Time+'　'+e.Text).join('\n')
- if($('journal').textContent!==log){$('journal').textContent=log;$('journal').scrollTop=$('journal').scrollHeight}
+  const before=v;v=d;const on=d.State==='ready',pending=d.State==='pending',idle=d.State==='idle',busy=!!d.Busy;
+  show('launch',false);show('app',true);
+  const net=d.Addresses.join();
+  if(net!==oldNet){
+    oldNet=net;const selected=$('ip').value;
+    $('ip').replaceChildren(...d.Addresses.map(a=>new Option(a+(a==='127.0.0.1'?'  ·  单机演练':'  ·  局域网'),a)));
+    if(d.Addresses.includes(selected))$('ip').value=selected
+  }
+  set('state',({idle:'未连接',listening:'等待设备',pending:'等待确认',ready:'已连接'})[d.State]);
+  $('stateBadge').dataset.tone=on?'good':idle?'':'wait';$('graphic').dataset.live=d.State;
+  const initial=idle&&d.Status.startsWith('选择工作机');
+  const tip=d.Addresses.length===1?'仅检测到单机地址。双机连接请接入内网后刷新。':'单机演练选 127.0.0.1，双机连接选内网地址。';
+  set('status',initial?tip:d.Status);$('status').classList.toggle('alert',idle&&!initial&&d.Status!=='已结束会话');
+  set('subtitle',on?(d.Demo?'已连接演练端，使用虚拟磁盘数据。':'已连接 PE 设备，检查操作默认为只读。'):'连接故障机，检查离线系统与引导配置。');
+  show('choose',idle);show('linked',!idle);show('pending',pending);show('peerrow',!!d.Peer);
+  set('addr',d.Address);set('peer',d.Peer);set('code',d.Code);
+  if(before.Code!==d.Code)$('peerCode').value='';
+  for(const id of ['exit','listen','disconnect','refresh'])$(id).disabled=busy;
+  $('pair').disabled=busy||d.Status.startsWith('已提交');show('demo',d.Demo&&on);
+  $('scan').disabled=$('ai').disabled=busy||!on;
+  set('why',!on?'配对后可排查':busy?'任务进行中':!d.Profile.Settings||d.Profile.NeedsKey?'AI 排查需先配置模型':'本地排查不调用模型');
+  guidance();paintTest();renderProfile(d.Profile);reports(d)
 }
-async function request(Action,params={}){
- const ticket=++seq;
- try{
- if(Action!=='status')error('');
- const raw=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({Action,...params})});
- if(!raw.ok)throw Error('请从工作机控制台重新复制完整地址。')
- const data=await raw.json();if(data.Error)throw Error(data.Error)
- if(ticket>displayed){displayed=ticket;paint(data)}
- }catch(e){error(e.message==='Failed to fetch'?'本地服务未运行，请检查工作机控制台。':e.message)}
-}
-function confirmTask(title,detail,fn){
- action=fn;$('title').textContent=title;$('detail').textContent=detail;$('confirm').showModal()
-}
-$('back').onclick=()=>$('confirm').close()
-$('submit').onclick=()=>{$('confirm').close();action()}
-$('listen').onclick=()=>request('listen',{IP:$('ip').value})
-$('pair').onclick=()=>request('confirm',{Code:$('peerCode').value.trim()})
-$('disconnect').onclick=()=>request('disconnect')
-$('scan').onclick=()=>request('scan')
-$('url').oninput=()=>{$('key').value=''}
-$('test').onclick=()=>request('test',{Config:cfg()})
+$('ip').onchange=guidance;
+$('refresh').onclick=async()=>{if(await request('refresh'))set('status',v.Addresses.length===1?'未检测到可用的局域网地址。':'地址已刷新。')};
+$('listen').onclick=()=>request('listen',{IP:$('ip').value});
+$('pair').onclick=()=>request('confirm',{Code:$('peerCode').value.trim()});
+$('peerCode').onkeydown=e=>{if(e.key==='Enter')$('pair').click()};
+$('disconnect').onclick=()=>request('disconnect');
+$('scan').onclick=()=>request('scan');
+$('ask').oninput=()=>set('counter',$('ask').value.length+' / 800');$('ask').oninput();
 $('ai').onclick=()=>{
- const c=cfg(),Problem=$('ask').value
- confirmTask('授权发送诊断摘要？','服务地址：'+c.URL+'\n模型：'+c.Model+'\n将发送症状、卷号、文件系统和固定系统文件检查结果。不会上传个人文件、配对码或备份。会产生模型调用费用。',()=>request('ai',{Config:c,Problem,Confirm:'SEND'}))
+  const p=v.Profile,c=p.Settings,Problem=$('ask').value;
+  if(!c||p.NeedsKey||dirty){navigate('modelPanel');feedback('apiStatus','请先保存配置，再回到工作台开始 AI 排查。','wait');return}
+  modal('授权发送诊断摘要？','模型　'+c.Model+'\n地址　'+c.URL+'\n\n将发送故障描述、分区信息和固定系统文件的检查摘要，可能产生费用。请先移除密码、恢复密钥等敏感内容，并确认已获设备所有者授权。',()=>request('ai',{Revision:p.Revision,Problem,Confirm:'SEND'}),'同意并排查')
+};
+$('repair').onclick=()=>modal(v.Demo?'申请模拟修复？':'确认向 PE 提交申请？',v.Demo?'本次只改变虚拟状态。请在演练窗口输入 YES。':'请再次核实目标和备份条件。PE 现场确认后，程序将先备份 EFI 目录到 USB，再运行 BCDBoot 更新启动文件。保持稳定供电，期间不要断开或重启。',()=>request('repair',{Confirm:'REQUEST'}));
+$('exit').onclick=()=>{
+  if(v.State!=='idle'){err('请先结束当前配对或连接，再退出工作台。');return}
+  modal('关闭工作台？','将结束本机服务并清除本次启动的密钥。已选择记住的模型信息会保留。',async()=>{
+    if(!await request('exit'))return;
+    closed=true;clearInterval(poll);$('key').value='';history.replaceState(null,'',location.pathname);
+    show('app',false);show('launch',true);show('launchSteps',false);show('launchNote',false);
+    set('launchTitle','工作台已关闭');set('lead','可以关闭此页面。下次请双击 Start.cmd 启动工作机。')
+  },'关闭工作台')
+};
+if(validOrigin){
+  set('launchTitle','正在连接本机服务…');set('lead','');show('launchSteps',false);show('launchNote',false);
+  request('status').then(ok=>{if(ok)poll=setInterval(()=>request('status'),850);else{show('launchSteps',true);show('launchNote',true)}})
+}else if(location.protocol!=='file:'){
+  set('launchTitle','请使用完整的本机链接');set('lead','当前网址缺少有效的会话标识。请从工作机控制台复制完整链接，包含 # 后的部分。')
 }
-$('repair').onclick=()=>confirmTask('确认向 PE 提交申请？',v.Demo?'本次只改变虚拟状态。请在演练窗口输入 YES。':'请再次核实目标和备份条件。PE 现场确认后，程序将先备份 EFI 目录到 USB，再运行 BCDBoot 更新启动文件。请用稳定电源，期间不要断开或重启。',()=>request('repair',{Confirm:'REQUEST'}))
-request('status');const poll=setInterval(()=>request('status'),950)
-$('exit').onclick=()=>confirmTask('关闭工作台？','将退出本地服务，清空本页的密钥与会话记录。',async()=>{
- clearInterval(poll);$('key').value='';await request('exit');
- if(v.Status==='工作台已关闭，可以关闭此页面。'){
- history.replaceState(null,'',location.pathname);
- const h=document.createElement('h2');h.textContent=v.Status;h.style.margin='40px';document.body.replaceChildren(h)
- }else location.reload()
-})
-</script></html>
+
+</script></body></html>

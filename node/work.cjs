@@ -4,6 +4,69 @@ const fs=require('node:fs'),path=require('node:path');
 const {identity,allowed,codes,wire,Port,Protocol}=require('./link.cjs');
 const {endpoint,ask,promptData}=require('./model.cjs');
 const ui=fs.readFileSync(path.join(__dirname,'ui.html'));
+// Only the three non-secret settings and the need for a key may survive restart.
+// Neither the local status API nor the browser's storage receives a saved key.
+const settingsFile=path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),'AppData','Local'),'RescueAgent','model.json');
+let saved=null,needsKey=false,remembered=false,verified=false,testResult=null,revision=0;
+let settingsWarning='',lastGood=null;
+function publicFields(c){return {Protocol:c.Protocol,URL:c.URL.trim(),Model:c.Model.trim()}}
+function profile(){
+  return {Settings:saved?publicFields(saved):null,HasKey:!!saved?.Key,NeedsKey:needsKey,
+    Remembered:remembered,Verified:verified,Revision:revision,Warning:settingsWarning};
+}
+try{
+  if(fs.existsSync(settingsFile)){
+    const data=JSON.parse(fs.readFileSync(settingsFile,'utf8'));
+    endpoint(data);
+    saved={...publicFields(data),Key:''};needsKey=data.NeedsKey===true;remembered=true;
+  }
+}catch{settingsWarning='无法读取上次的模型配置，请重新填写。'}
+function draft(input){
+  const target=endpoint(input);
+  const c=publicFields(input);
+  c.Key=String(input.Key||'').trim();
+  if(c.Key&&(!/^[\x21-\x7e]+$/.test(c.Key)||c.Key.length>4096))throw Error('API Key 中含空格或非法字符，请只粘贴密钥本身。');
+  if(input.UseSavedKey){
+    if(!saved?.Key||input.Revision!==revision||target!==endpoint(saved)||c.Protocol!==saved.Protocol){
+      throw Error('接口已变化，请重新输入此服务的密钥。');
+    }
+    c.Key=saved.Key;
+  }
+  return c;
+}
+function persist(c,remember){
+  try{
+    if(!c||!remember){
+      if(remembered||settingsWarning)fs.rmSync(settingsFile,{force:true});
+    }else{
+      fs.mkdirSync(path.dirname(settingsFile),{recursive:true});
+      const meta={...publicFields(c),NeedsKey:!!c.Key};
+      const tmp=settingsFile+'.'+crypto.randomBytes(6).toString('hex')+'.tmp';
+      fs.writeFileSync(tmp,JSON.stringify(meta),{flag:'wx',mode:0o600});
+      fs.renameSync(tmp,settingsFile);
+    }
+  }catch{throw Error('无法更新本机模型配置文件，请检查当前用户的本地应用数据目录权限。')}
+  verified=!!c&&((verified&&sameConfig(saved,c))||sameConfig(lastGood,c));
+  saved=c;needsKey=false;remembered=!!c&&remember;revision++;
+  settingsWarning='';lastGood=null;testResult=null;v.APIStatus='';
+}
+function sameConfig(a,b){
+  return !!a&&!!b&&a.Protocol===b.Protocol&&a.Model===b.Model&&a.Key===b.Key&&endpoint(a)===endpoint(b);
+}
+async function connectionTest(c,id){
+  const start=Date.now();
+  v.Busy='正在测试模型连接';testResult=null;lastGood=null;
+  const result={Id:id,Endpoint:endpoint(c),OK:false};
+  try{
+    await ask(c,'仅回复 OK。','连接测试，不含设备数据。',30000);
+    result.OK=true;result.Message='连接成功';lastGood=c;
+  }catch(e){result.Message=e.message}
+  finally{
+    result.Ms=Date.now()-start;
+    if(sameConfig(saved,c))verified=result.OK;
+    testResult=result;v.Busy='';log('模型测试 · '+result.Message);
+  }
+}
 function addresses(){
   return [...new Set(['127.0.0.1',...Object.values(os.networkInterfaces()).flat().filter(a=>a&&!a.internal&&allowed(a.address)).map(a=>a.address)])];
 }
@@ -100,12 +163,11 @@ async function request(s,op){
 }
 async function model(c,ins,p){
   log('调用已配置的模型 API');v.Busy='等待模型 '+c.Model+' 返回';
-  try{const text=await ask(c,ins,p);v.APIStatus='调用成功，模型 '+c.Model;return text}
-  catch(e){v.APIStatus=e.message;throw e}
+  try{const text=await ask(c,ins,p);v.APIStatus='调用成功，模型 '+c.Model;verified=true;return text}
+  catch(e){v.APIStatus=e.message;verified=false;lastGood=null;throw e}
 }
 async function job(s,q){
   const c=q.Config;
-  if(q.Action==='test')return model(c,'仅回复 OK。','连接测试，不含设备数据。');
   if(q.Action==='repair'){v.Diagnosis='';return request(s,'repair')}
   v.Reports=[];v.Diagnosis='';
   const problem=(v.Demo?'【模拟数据】':'')+(q.Problem||'');
@@ -132,6 +194,20 @@ function handle(q){
   if(q.Action==='status')return;
   if(v.Busy)throw Error('请等待当前任务完成');
   const s=active;
+  if(q.Action==='refresh'){
+    if(s)throw Error('请先结束连接再刷新网卡');
+    v.Addresses=addresses();return;
+  }
+  if(q.Action==='save'){
+    const c=draft(q.Config);
+    if(q.Config.Revision!==revision)throw Error('配置已在其他页面更新，请刷新工作台重新确认。');
+    persist(c,q.Remember===true);log('已保存模型配置');return;
+  }
+  if(q.Action==='forget'){persist(null,false);log('已清除模型配置');return}
+  if(q.Action==='test'){
+    if(typeof q.Id!=='string'||!/^[a-f0-9-]{8,64}$/.test(q.Id))throw Error('请刷新工作台再测试');
+    connectionTest(draft(q.Config),q.Id);return;
+  }
   if(q.Action==='exit'){
     if(s)throw Error('请先结束连接');
     v.Status='工作台已关闭，可以关闭此页面。';
@@ -144,9 +220,12 @@ function handle(q){
     if(!crypto.timingSafeEqual(Buffer.from(q.Code),Buffer.from(s.b)))return stop(s,'B 端配对码不匹配，已断开');
     v.Status='已提交，等待另一端确认。';s.approved=true;return paired(s);
   }
-  if(!['test','scan','ai','repair'].includes(q.Action))throw Error('未知操作');
-  if(q.Action!=='test'&&(!s||v.State!=='ready'))throw Error('请先完成设备配对');
-  if(q.Action==='test'||q.Action==='ai')endpoint(q.Config);
+  if(!['scan','ai','repair'].includes(q.Action))throw Error('未知操作');
+  if(!s||v.State!=='ready')throw Error('请先完成设备配对');
+  if(q.Action==='ai'){
+    if(!saved||needsKey||q.Revision!==revision)throw Error('请先核对并保存当前模型配置。');
+    q.Config=saved;
+  }
   if(q.Action==='ai'&&(q.Confirm!=='SEND'||typeof q.Problem!=='string'||q.Problem.length>1000))throw Error('请核对症状并同意发送摘要');
   if(q.Action==='repair'&&(!v.CanRepair||q.Confirm!=='REQUEST'))throw Error('修复申请未确认');
   v.Busy='任务准备中';
@@ -166,13 +245,13 @@ const server=http.createServer({requestTimeout:12000,headersTimeout:6000,maxHead
     const chunks=[];let size=0;
     for await(const b of req){size+=b.length;if(size>32768)throw Error('请求过大');chunks.push(b)}
     handle(JSON.parse(Buffer.concat(chunks).toString('utf8')));
-    res.end(JSON.stringify(v));
+    res.end(JSON.stringify({...v,Profile:profile(),Test:testResult}));
   }catch(e){res.end(JSON.stringify({Error:e instanceof SyntaxError?'请求格式错误':e.message}))}
 });
 server.listen(0,'127.0.0.1',()=>{
   host='127.0.0.1:'+server.address().port;
   const url='http://'+host+'/#'+token;
-  console.log('Rescue Agent 工作机 1.0\n请保留此窗口。若浏览器未打开，在本机复制下方完整链接，勿分享。\n'+url);
+  console.log('Rescue Agent 工作机 1.1\n请保留此窗口。若浏览器未打开，在本机复制下方完整链接，勿分享。\n'+url);
   if(!process.argv.includes('--no-browser')&&process.env.RESCUE_NO_BROWSER!=='1'){
     const exe=path.join(process.env.SystemRoot,'System32','rundll32.exe');
     require('node:child_process').spawn(exe,['url.dll,FileProtocolHandler',url],{windowsHide:true,stdio:'ignore'}).on('error',()=>{});
