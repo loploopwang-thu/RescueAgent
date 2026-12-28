@@ -193,6 +193,29 @@ func present(root, rel string) bool {
 	return e == nil && f.Mode().IsRegular() && f.Size() > 0
 }
 func drive(v volume) string { return v.letter + `\` }
+
+// Only fixed paths are checked. No event log content or user-chosen paths leave PE.
+func checkFile(root, rel string) string {
+	f, e := within(root, rel)
+	if errors.Is(e, os.ErrNotExist) {
+		return rel + " · 未找到"
+	}
+	if e != nil || !f.Mode().IsRegular() {
+		return rel + " · 无法读取元信息"
+	}
+	if f.Size() == 0 {
+		return rel + " · 空文件"
+	}
+	return fmt.Sprintf("%s · %d 字节", rel, f.Size())
+}
+func space(v volume) string {
+	var free, total uint64
+	ok, _, _ := kernel.NewProc("GetDiskFreeSpaceExW").Call(uintptr(unsafe.Pointer(ptr(v.name))), uintptr(unsafe.Pointer(&free)), uintptr(unsafe.Pointer(&total)), 0)
+	if ok == 0 {
+		return v.label() + " · 容量不可读"
+	}
+	return fmt.Sprintf("%s · 可用 %d MiB / 共 %d MiB", v.label(), free>>20, total>>20)
+}
 func inventory(op string) (Target, link.Report) {
 	r := link.Report{Op: op, OK: true}
 	var t Target
@@ -218,8 +241,12 @@ func inventory(op string) (Target, link.Report) {
 		return t.usb.deviceKnown && v.deviceKnown && (t.usb.usb || t.usb.removable) && v.disk == t.usb.disk
 	}
 	for _, v := range all {
-		if op == "volumes" {
-			r.Facts = append(r.Facts, v.label())
+		if op == "volumes" || op == "space" {
+			if op == "space" {
+				r.Facts = append(r.Facts, space(v))
+			} else {
+				r.Facts = append(r.Facts, v.label())
+			}
 			continue
 		}
 		// A GPT rescue stick may have its own ESP. Never target the media we booted from.
@@ -241,6 +268,10 @@ func inventory(op string) (Target, link.Report) {
 			wins = append(wins, v)
 		}
 	}
+	if op == "space" {
+		r.Summary = "读取本地卷的可用空间，未更改分区"
+		return t, r
+	}
 	if op == "volumes" {
 		r.Summary = fmt.Sprintf("枚举到 %d 个本地卷；不可读不代表文件丢失", len(all))
 		return t, r
@@ -258,6 +289,26 @@ func inventory(op string) (Target, link.Report) {
 	r.Summary = "候选系统 " + w.letter + `\Windows`
 	if op == "windows" {
 		return t, r
+	}
+	if op == "sources" {
+		r.Summary = "检查原系统的引导源文件和 PE 自带工具"
+		for _, rel := range []string{`Windows\System32\config\BCD-Template`, `Windows\Boot\EFI\bootmgfw.efi`, `Windows\System32\winload.efi`} {
+			r.Facts = append(r.Facts, checkFile(w.name, rel))
+		}
+		for _, rel := range []string{`System32\bcdboot.exe`, `System32\bcdedit.exe`} {
+			r.Facts = append(r.Facts, "PE "+checkFile(os.Getenv("SystemRoot"), rel))
+		}
+		return t, r
+	}
+	if op == "logs" {
+		r.Summary = "仅检查日志是否存在和大小。没有日志不能说明启动正常或异常"
+		for _, rel := range []string{`Windows\System32\LogFiles\Srt\SrtTrail.txt`, `Windows\ntbtlog.txt`} {
+			r.Facts = append(r.Facts, checkFile(w.name, rel))
+		}
+		return t, r
+	}
+	if op != "boot" {
+		return t, link.Failure("invalid", "未知检查")
 	}
 	block := func(s string) (Target, link.Report) { r.Summary = s; return t, r }
 	if len(esps) != 1 {
@@ -305,7 +356,7 @@ func inventory(op string) (Target, link.Report) {
 	if !t.usb.deviceKnown || t.usb.disk == v.disk || t.usb.letter == host || t.usb.letter == "" || (!t.usb.usb && !t.usb.removable) {
 		return block("请从独立 USB 盘直接运行程序以保存备份。无法确认备份盘，禁止写入。")
 	}
-	if w.unknownBus && v.unknownBus {
+	if w.unknownBus || v.unknownBus {
 		return block("无法确认目标存储设备的总线类型，停止修复")
 	}
 	for _, other := range all {

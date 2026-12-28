@@ -66,8 +66,15 @@ async function ask(c,instruction,prompt,timeout=95000){
   if(key)text=text.replaceAll(key,'[已隐藏]');
   return text.trim().slice(0,8000);
 }
+const extraChecks=['space','sources','logs'];
+function parsePlan(text){
+  let plan;
+  try{plan=JSON.parse(text.trim().replace(/^```(?:json)?\s*/i,'').replace(/```$/,''))}catch{}
+  if(!Array.isArray(plan)||plan.length>3||plan.some(op=>!extraChecks.includes(op)))throw Error('模型未返回有效的只读检查计划。');
+  return [...new Set(plan)];
+}
 function promptData(problem,reports){
-  const safe=reports.filter(r=>['volumes','windows','boot'].includes(r.Op)).map(({Op,OK,Summary,Facts,Eligible})=>({Op,OK,Summary,Facts,Eligible}));
+  const safe=reports.filter(r=>['volumes','windows','boot',...extraChecks].includes(r.Op)).map(({Op,OK,Summary,Facts,Eligible})=>({Op,OK,Summary,Facts,Eligible}));
   return JSON.stringify({'症状':problem,'检查结果':safe});
 }
-module.exports={endpoint,ask,promptData};
+module.exports={endpoint,ask,promptData,parsePlan};

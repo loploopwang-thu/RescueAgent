@@ -2,7 +2,12 @@
 const assert=require('node:assert/strict');
 const http=require('node:http');
 const {allowed}=require('../node/link.cjs');
-const {endpoint,ask,promptData}=require('../node/model.cjs');
+const {endpoint,ask,promptData,parsePlan}=require('../node/model.cjs');
+assert.deepEqual(parsePlan('["space","logs","space"]'),['space','logs']);
+assert.deepEqual(parsePlan('["sources"]'),['sources']);
+for(const input of ['["repair"]','"logs"','["shell"]','["logs", "boot"]','["sources",{}]','invalid']){
+  assert.throws(()=>parsePlan(input));
+}
 const config={Model:'interoperability-test',Protocol:'chat',Key:'automated-test-no-credentials'};
 function url(URL,Protocol){return endpoint({...config,URL,Protocol})}
 assert.equal(url('https://example.org/api/paas/v4/','chat'),'https://example.org/api/paas/v4/chat/completions');

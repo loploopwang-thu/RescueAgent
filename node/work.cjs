@@ -1,8 +1,8 @@
 'use strict';
-const http=require('node:http'),tls=require('node:tls'),os=require('node:os'),crypto=require('node:crypto');
+const http=require('node:http'),net=require('node:net'),os=require('node:os'),crypto=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path');
-const {identity,allowed,codes,wire,Port,Protocol}=require('./link.cjs');
-const {endpoint,ask,promptData}=require('./model.cjs');
+const {identity,allowed,connectPE,wire,Port,Protocol}=require('./link.cjs');
+const {endpoint,ask,promptData,parsePlan}=require('./model.cjs');
 const ui=fs.readFileSync(path.join(__dirname,'ui.html'));
 // Only the three non-secret settings and the need for a key may survive restart.
 // Neither the local status API nor the browser's storage receives a saved key.
@@ -67,11 +67,8 @@ async function connectionTest(c,id){
     testResult=result;v.Busy='';log('模型测试 · '+result.Message);
   }
 }
-function addresses(){
-  return [...new Set(['127.0.0.1',...Object.values(os.networkInterfaces()).flat().filter(a=>a&&!a.internal&&allowed(a.address)).map(a=>a.address)])];
-}
 function fresh(){
-  return {State:'idle',Address:'',Addresses:addresses(),Peer:'',Code:'',Status:'选择工作机内网地址或单机演练，然后开启配对。',Busy:'',Diagnosis:'',APIStatus:'',Demo:false,CanRepair:false,Reports:[],Events:[]};
+  return {State:'idle',Address:'',Peer:'',Code:'',Status:'在故障机的 WinPE 中启动 RescuePE.exe，选择内网 IP 并取得 B 码。',Busy:'',Diagnosis:'',APIStatus:'',Note:'',CanRepair:false,Reports:[],Events:[]};
 }
 const v=fresh();
 let active=null;
@@ -84,54 +81,56 @@ function stop(s,msg){
   active=null;
   clearTimeout(s.timeout);clearInterval(s.ping);clearTimeout(s.query?.timer);
   s.query?.reject(Error('未收到 PE 的完整回复，请在现场查看实际状态'));
-  s.server.close();s.socket?.destroy();s.raw?.destroy();s.ticket='';
+  s.raw?.destroy();s.client?.end();s.ticket='';
   Object.assign(v,{State:'idle',Status:msg,Code:'',CanRepair:false});log(msg);
-}
-function paired(s){
-  if(active!==s||!s.approved||!s.hello||v.State!=='pending')return;
-  clearTimeout(s.timeout);
-  s.send(s.hello);
-  s.expires=Date.now()+1800000;
-  Object.assign(v,{State:'ready',Code:'',Demo:s.hello.Demo,Status:'TLS 1.3 已配对，会话有效期 30 分钟。'});
-  log('双向配对成功');
-  s.timeout=setTimeout(()=>stop(s,'会话已到期。请重新配对'),1800000);
-  s.ping=setInterval(()=>{
-    if(s===active&&!s.query&&!v.Busy)rpc(s,{Op:'ping'},8000).catch(()=>stop(s,'设备已离线'));
-  },12000);
 }
 function incoming(s,r){
   if(s!==active)return;
   if(v.State==='pending'){
-    if(s.hello||r.Protocol!==Protocol||typeof r.Demo!=='boolean'||(!r.Demo&&v.Peer.startsWith('127.')))return stop(s,'设备类型或协议无效');
-    s.hello={Protocol,Demo:r.Demo};paired(s);return;
+    if(r.Protocol!==Protocol||r.Environment!=='WinPE')return stop(s,'版本或设备类型不匹配。请使用 1.2 版 WinPE 端。');
+    clearTimeout(s.timeout);
+    s.expires=Date.now()+1800000;
+    Object.assign(v,{State:'ready',Code:'',Status:'SSH 已连接，现场核验已完成。会话约 30 分钟。'});
+    log('WinPE · SSH 连接已建立');
+    s.timeout=setTimeout(()=>stop(s,'会话已到期。请重新连接'),1800000);
+    s.ping=setInterval(()=>{
+      if(s===active&&!s.query&&!v.Busy)rpc(s,{Op:'ping'},8000).catch(()=>stop(s,'设备已离线'));
+    },12000);
+    return;
   }
   const q=s.query;
   if(!q||q.op!==r.Op||typeof r.OK!=='boolean')return stop(s,'响应与请求不符');
   clearTimeout(q.timer);s.query=null;q.resolve(r);
 }
-function listen(ip){
+function connect(ip,code){
   if(active||v.Busy)throw Error('请先结束当前任务或连接');
-  if(!addresses().includes(ip))throw Error('请选择本机内网地址');
-  const s={};s.server=tls.createServer({...identity(),handshakeTimeout:12000},socket=>{
-    if(active!==s||s.socket)return socket.destroy();
-    s.socket=socket;
-    const [a,b]=codes(socket);s.b=b;
-    Object.assign(v,{State:'pending',Code:a,Peer:socket.remoteAddress,Status:'请与身边的设备互填配对码，3 分钟内有效。'});
-    log('请核对两端的 8 位配对码');
-    clearTimeout(s.timeout);s.timeout=setTimeout(()=>stop(s,'配对超时，请重新开启'),180000);
-    s.send=wire(socket,r=>incoming(s,r),()=>stop(s,'设备连接已中断，请在 PE 查看实际结果。修复中断时请勿直接重试。'));
+  if(!allowed(ip))throw Error('请填写故障机显示的内网 IPv4，不能使用公网或本机回环地址。');
+  const pin=String(code||'').replace(/ /g,'').toUpperCase();
+  if(!/^[A-F0-9]{16}$/.test(pin))throw Error('请填写 PE 窗口的 16 位 B 码。');
+  const id=identity(),s={};
+  const onFail=message=>stop(s,message);
+  active=s;
+  Object.assign(v,fresh(),{State:'connecting',Peer:ip,Status:'正在建立 SSH 连接并校验故障机身份。',APIStatus:v.APIStatus});
+  log('正在连接 WinPE 的 SSH 子系统');
+  s.timeout=setTimeout(()=>onFail('未能连接故障机。请检查 IP、网线及 PE 端 TCP 43217 是否可达。'),12000);
+  s.raw=net.createConnection({host:ip,port:Port,family:4});
+  s.raw.on('error',()=>onFail('连接失败或中断。请核对 PE 窗口和内网地址，写入时不要重试。'));
+  s.raw.once('connect',()=>{
+    if(s!==active)return;
+    clearTimeout(s.timeout);s.timeout=setTimeout(()=>onFail('身份核验超时，请重新连接。'),180000);
+    v.Address=s.raw.localAddress;
+    try{
+      s.client=connectPE(s.raw,pin,id,()=>{
+        if(active!==s||v.State!=='connecting')return;
+        Object.assign(v,{State:'pending',Code:id.code,Status:'已核对 B 码。请在 PE 端核对 A 的地址，再输入下方 A 码。'});
+        log('SSH 主机身份匹配，等待现场确认');
+      },ch=>{
+        if(active!==s){ch.destroy();return}
+        const closed=()=>onFail('SSH 通道已关闭。如曾申请修复，请在故障机核实结果。');
+        s.send=wire(ch,r=>incoming(s,r),closed);
+      },onFail);
+    }catch{onFail('无法启动 SSH 客户端。请确认安装包完整。')}
   });
-  active=s;Object.assign(v,fresh(),{State:'listening',Address:ip,Status:'请在 PE 端输入此 IP，等待设备连接，最长 5 分钟。',APIStatus:v.APIStatus});
-  s.server.on('connection',raw=>{
-    if(s!==active||s.raw||!allowed(raw.remoteAddress))return raw.destroy();
-    s.raw=raw;s.server.close();
-    raw.on('error',()=>raw.destroy());
-  });
-  s.server.on('tlsClientError',()=>stop(s,'TLS 握手未完成，请核对设备后重试'));
-  s.server.on('error',()=>stop(s,'无法监听 TCP 43217，请检查地址或关闭重复启动的工作机窗口'));
-  s.server.maxConnections=1;
-  s.timeout=setTimeout(()=>stop(s,'等待超时，请重新开启配对'),300000);
-  s.server.listen(Port,ip);log('开始等待设备，端口 '+Port);
 }
 async function rpc(s,q,ms){
   if(s.query)await s.query.promise;
@@ -151,7 +150,7 @@ async function request(s,op){
     q.Ticket=s.ticket;
   }
   s.ticket='';v.CanRepair=false;
-  v.Busy=({volumes:'检测卷与分区',windows:'定位离线 Windows',boot:'核对 EFI 和 BCD',repair:'请前往故障机确认，等待 PE 备份和修复'})[op];
+  v.Busy=({volumes:'检测卷与分区',windows:'定位离线 Windows',boot:'核对 EFI 和 BCD',space:'读取卷的可用空间',sources:'检查引导源文件',logs:'检查启动日志元信息',repair:'请前往故障机确认，等待 PE 备份和修复'})[op];
   log('A → B　'+v.Busy);
   const r=await rpc(s,q,fix?600000:50000);
   if(active!==s)throw Error('连接已中断');
@@ -167,37 +166,38 @@ async function model(c,ins,p){
   catch(e){v.APIStatus=e.message;verified=false;lastGood=null;throw e}
 }
 async function job(s,q){
-  const c=q.Config;
-  if(q.Action==='repair'){v.Diagnosis='';return request(s,'repair')}
-  v.Reports=[];v.Diagnosis='';
-  const problem=(v.Demo?'【模拟数据】':'')+(q.Problem||'');
+  if(q.Action==='repair'){v.Diagnosis='';v.Note='';return request(s,'repair')}
+  v.Reports=[];v.Diagnosis='';v.Note='正在获取故障机报告。';
+  const problem=q.Problem||'未提供症状，仅根据设备报告分析。';
+  const ai=q.Action==='ai', c=q.Config;
+  let reason='',extra=[];
   await request(s,'volumes');
-  let ai=q.Action==='ai',next='windows',reason='';
+  await request(s,'windows');
   if(ai){
     try{
-      const choice=await model(c,'下一步只允许只读检查。从 windows（定位系统）与 boot（定位系统并核对 EFI）中选择一项，仅回复 windows 或 boot。',promptData(problem,v.Reports));
-      if(choice.toLowerCase()==='boot')next='boot';
-      log('下一项只读检查为 '+next+(/^(windows|boot)$/i.test(choice)?'（模型选择）':'（使用默认顺序）'));
-    }catch(e){reason=e.message;ai=false;log(reason+'，继续本地检查')}
+      const plan=await model(c,'根据用户症状和已发现的卷与 Windows 文件，选择有用的补充检查。space 读取可用空间，sources 检查引导源文件和 PE 修复工具，logs 仅检查启动日志存在性及大小。随后程序一定会查 EFI 与 BCD。仅返回由以上英文代号组成的 JSON 数组，最多三个，无需补查可返回 []。',promptData(problem,v.Reports));
+      extra=parsePlan(plan);
+      log(extra.length?'AI 选择补查项目 · '+extra.join('、'):'AI 未要求补充检查');
+    }catch(e){reason=e.message;log('无法取得可用的 AI 检查计划，将继续基本检查。')}
   }
-  if(next==='windows')await request(s,'windows');
+  for(const op of extra)await request(s,op);
   await request(s,'boot');
-  if(ai){
+  if(ai&&!reason&&s===active){
     try{
-      v.Diagnosis=await model(c,'请用中文分三点简述证据、可能原因、下一步及风险，限 250 字。程序只支持已核实的单系统 UEFI 的 BCD 缺失修复。若 Eligible 为 false，不建议一键修复。',promptData(problem,v.Reports));
-      log('模型意见已返回，写入资格由 PE 本地检查决定');
+      const report=await model(c,'用中文简述已知事实、可能原因与下一步，区分缺失和不可读。只根据实际检测报告作答，不假定磁盘损坏。日志只检查元信息。仅当 boot.Eligible 为 true 才能申请重建，且需要双端确认。限 300 字。',promptData(problem,v.Reports));
+      if(s!==active)return;
+      v.Diagnosis=report;
+      log('已收到模型解释，修复权限由 PE 单独判断。');
     }catch(e){reason=e.message}
   }
-  if(reason)v.Diagnosis=reason+'。已完成本地检查，本次没有模型结论。';
+  v.Note=reason?'模型调用未完成，以下是 PE 检查结果。'+reason:
+    ai?'来源为 WinPE。'+(extra.length?'AI 选择了 '+extra.length+' 项补查。':'执行了基本检查。'):
+       '来源为 WinPE，执行了基本检查，未调用模型。';
 }
 function handle(q){
   if(q.Action==='status')return;
   if(v.Busy)throw Error('请等待当前任务完成');
   const s=active;
-  if(q.Action==='refresh'){
-    if(s)throw Error('请先结束连接再刷新网卡');
-    v.Addresses=addresses();return;
-  }
   if(q.Action==='save'){
     const c=draft(q.Config);
     if(q.Config.Revision!==revision)throw Error('配置已在其他页面更新，请刷新工作台重新确认。');
@@ -213,13 +213,8 @@ function handle(q){
     v.Status='工作台已关闭，可以关闭此页面。';
     server.close();setTimeout(()=>server.closeAllConnections(),500).unref();return;
   }
-  if(q.Action==='listen')return listen(q.IP);
-  if(q.Action==='disconnect')return stop(s,'已结束会话');
-  if(q.Action==='confirm'){
-    if(!s||v.State!=='pending'||s.approved||typeof q.Code!=='string'||!/^\d{8}$/.test(q.Code))throw Error('请核对 B 端的 8 位配对码');
-    if(!crypto.timingSafeEqual(Buffer.from(q.Code),Buffer.from(s.b)))return stop(s,'B 端配对码不匹配，已断开');
-    v.Status='已提交，等待另一端确认。';s.approved=true;return paired(s);
-  }
+  if(q.Action==='connect')return connect(q.IP,q.Code);
+  if(q.Action==='disconnect')return stop(s,'已结束连接');
   if(!['scan','ai','repair'].includes(q.Action))throw Error('未知操作');
   if(!s||v.State!=='ready')throw Error('请先完成设备配对');
   if(q.Action==='ai'){
@@ -229,7 +224,7 @@ function handle(q){
   if(q.Action==='ai'&&(q.Confirm!=='SEND'||typeof q.Problem!=='string'||q.Problem.length>1000))throw Error('请核对症状并同意发送摘要');
   if(q.Action==='repair'&&(!v.CanRepair||q.Confirm!=='REQUEST'))throw Error('修复申请未确认');
   v.Busy='任务准备中';
-  job(s,q).catch(e=>{log('提示　'+e.message);if(q.Action==='ai')v.Diagnosis=e.message}).finally(()=>{v.Busy=''});
+  job(s,q).catch(e=>{log('提示　'+e.message);v.Note='操作未完成。'+e.message}).finally(()=>{v.Busy=''});
 }
 const token=crypto.randomBytes(32).toString('hex');
 let host;
@@ -251,7 +246,7 @@ const server=http.createServer({requestTimeout:12000,headersTimeout:6000,maxHead
 server.listen(0,'127.0.0.1',()=>{
   host='127.0.0.1:'+server.address().port;
   const url='http://'+host+'/#'+token;
-  console.log('Rescue Agent 工作机 1.1\n请保留此窗口。若浏览器未打开，在本机复制下方完整链接，勿分享。\n'+url);
+  console.log('Rescue Agent 工作机 1.2\n请保留此窗口。若浏览器未打开，在本机复制下方完整链接，勿分享。\n'+url);
   if(!process.argv.includes('--no-browser')&&process.env.RESCUE_NO_BROWSER!=='1'){
     const exe=path.join(process.env.SystemRoot,'System32','rundll32.exe');
     require('node:child_process').spawn(exe,['url.dll,FileProtocolHandler',url],{windowsHide:true,stdio:'ignore'}).on('error',()=>{});

@@ -1,8 +1,9 @@
-// Portable TLS interoperability test only. No OS access and no real socket.
+// In-memory SSH interoperability test. No Windows volume or repair code.
 package main
 
 import (
 	"fmt"
+	"io"
 	"net"
 	"rescue.local/app/internal/link"
 	"syscall/js"
@@ -36,31 +37,46 @@ func main() {
 			js.Global().Call("toNode", out)
 		}
 	}()
-	c := link.Client(client)
-	a, b, e := link.PairCodes(c)
+	host, e := link.NewIdentity()
 	if e != nil {
 		panic(e)
 	}
-	if e := link.Write(c, link.Hello{Protocol: link.Version, Demo: true}); e != nil {
+	js.Global().Call("beginSSH", link.Code(host.PublicKey()))
+	entered := false
+	e = link.Serve(client, host, func(code string) bool {
+		return js.Global().Call("verifyOperator", code).Bool()
+	}, func(ch io.ReadWriter) error {
+		entered = true
+		if e := link.Write(ch, link.Hello{Protocol: link.Version, Environment: "interop-test"}); e != nil {
+			return e
+		}
+		var q link.Request
+		if e := link.Read(ch, &q); e != nil {
+			return e
+		}
+		if q.Op != "ping" {
+			return fmt.Errorf("unexpected operation")
+		}
+		if e := link.Write(ch, link.Report{Op: "ping", OK: true}); e != nil {
+			return e
+		}
+		if e := link.Read(ch, &q); e != nil {
+			return e
+		}
+		if q.Op != "finish" {
+			return fmt.Errorf("missing confirmation")
+		}
+		return nil
+	})
+	if js.Global().Get("mustReject").Bool() {
+		if entered || e == nil {
+			panic("unexpected authorization")
+		}
+		fmt.Println("SSH rejected invalid identity")
+		return
+	}
+	if e != nil {
 		panic(e)
 	}
-	var hello link.Hello
-	if e := link.Read(c, &hello); e != nil || !hello.Demo || hello.Protocol != link.Version {
-		panic("handshake response")
-	}
-	if !js.Global().Call("matches", a, b).Bool() {
-		panic("pairing mismatch")
-	}
-	var q link.Request
-	if e := link.Read(c, &q); e != nil || q.Op != "boot" {
-		panic("request")
-	}
-	if e := link.Write(c, link.Report{Op: q.Op, OK: true, Summary: "虚拟报告"}); e != nil {
-		panic(e)
-	}
-	var finish link.Request
-	if e := link.Read(c, &finish); e != nil || finish.Op != "ping" {
-		panic("no ack")
-	}
-	fmt.Println("Go / Node TLS 1.3 in-memory: codes, hello, report OK")
+	fmt.Println("SSH interop passed")
 }

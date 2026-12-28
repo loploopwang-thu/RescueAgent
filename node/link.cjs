@@ -1,32 +1,41 @@
 'use strict';
-const crypto = require('node:crypto');
-const {isIPv4} = require('node:net');
-const Port = 43217, Protocol = 'Rescue/1';
-function allowed(ip) {
-  return isIPv4(ip) && /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.|127\.)/.test(ip);
+const crypto=require('node:crypto');
+const {isIPv4}=require('node:net');
+const {Client,utils}=require('ssh2');
+const Port=43217,Protocol='Rescue/2',Subsystem='rescue-agent-v2';
+
+function allowed(ip){
+  return typeof ip==='string'&&isIPv4(ip)&&/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.)/.test(ip);
 }
-// Create a new in-memory self-signed identity for each single-use listener.
-// The two separate codes bind the operators' out-of-band check to this TLS session.
-function identity() {
-  const {privateKey,publicKey}=crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'});
-  function der(tag, ...fields) {
-    const b=Buffer.concat(fields), n=b.length;
-    if(n>65535) throw new Error('certificate too large');
-    return Buffer.concat([Buffer.from([tag,...(n<128?[n]:n<256?[129,n]:[130,n>>8,n&255])]),b]);
-  }
-  const seq=(...a)=>der(48,...a), hex=s=>Buffer.from(s,'hex');
-  const name=seq(der(49,seq(hex('0603550403'),der(12,Buffer.from('Rescue Agent')))));
-  const algo=seq(hex('06082a8648ce3d040302'));
-  const time=offset=>der(23,Buffer.from(new Date(Date.now()+offset).toISOString().replace(/\D/g,'').slice(2,14)+'Z'));
-  const body=seq(hex('020101'),algo,name,seq(time(-3600000),time(7200000)),name,publicKey.export({type:'spki',format:'der'}));
-  const cert=seq(body,algo,der(3,hex('00'),crypto.sign('sha256',body,privateKey)));
-  const x509=new crypto.X509Certificate(cert);
-  if(!x509.verify(publicKey)) throw new Error('未能生成会话证书');
-  return {key:privateKey.export({type:'pkcs8',format:'pem'}),cert:x509.toString(),minVersion:'TLSv1.3',maxVersion:'TLSv1.3',secureOptions:crypto.constants.SSL_OP_NO_TICKET};
+function fingerprint(raw){
+  return crypto.createHash('sha256').update(raw).digest('hex').slice(0,16).toUpperCase();
 }
-function codes(socket) {
-  const b=socket.exportKeyingMaterial(16,'EXPORTER-RescueAgent-Pair-v1',Buffer.alloc(0));
-  return [0,8].map(i=>(b.readBigUInt64BE(i)%100000000n).toString().padStart(8,'0'));
+function identity(){
+  const pair=utils.generateKeyPairSync('ed25519');
+  return {key:pair.private,code:fingerprint(utils.parseKey(pair.public).getPublicSSH())};
+}
+function connectPE(raw,peerCode,id,verified,opened,fail){
+  const client=new Client();
+  let rejected=false,authenticated=false;
+  client.on('error',()=>fail(rejected?'B 码与故障机 SSH 主机密钥不匹配，已断开。请在 PE 重新启动并核对。':
+    authenticated?'SSH 会话异常中断，请在 PE 窗口确认设备状态。':'SSH 握手或身份核验失败，请确认两端均为 1.2 并重新启动配对。'));
+  client.once('close',()=>fail('SSH 连接已结束。若曾申请修复，请在 PE 端核实结果。'));
+  client.once('ready',()=>{
+    authenticated=true;
+    client.subsys(Subsystem,(err,channel)=>{
+      if(err)return fail('PE 拒绝了专用 SSH 子系统。请确认客户端版本。');
+      opened(channel);
+    });
+  });
+  client.connect({
+    sock:raw,username:'rescue',privateKey:id.key,readyTimeout:180000,
+    algorithms:{serverHostKey:['ssh-ed25519']},
+    hostVerifier:key=>{
+      if(fingerprint(key)!==peerCode){rejected=true;return false}
+      verified();return true;
+    }
+  });
+  return client;
 }
 function wire(socket, onMessage, onClose) {
   let buf=Buffer.alloc(0);
@@ -54,4 +63,5 @@ function wire(socket, onMessage, onClose) {
     socket.write(Buffer.concat([hdr,b]));
   }
 }
-module.exports={allowed,identity,codes,wire,Port,Protocol};
+
+module.exports={allowed,identity,connectPE,wire,Port,Protocol};

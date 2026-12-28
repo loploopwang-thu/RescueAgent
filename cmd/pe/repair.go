@@ -129,6 +129,9 @@ func (x *Engine) fix() (r link.Report) {
 		return fail("磁盘状态发生变化，未写入")
 	}
 	fmt.Printf("\n申请重建引导。请逐项核对\n系统 %s\n引导 %s\n备份 %s\n", t.win.label(), t.esp.label(), t.usb.label())
+	if t.esp.unknownBus || t.win.unknownBus {
+		return fail("存储总线不确定，停止修复")
+	}
 	fmt.Println("会将现有 EFI 目录备份到独立 U 盘，然后让 BCDBoot 更新此 EFI 分区。不会设置 NVRAM。多系统、磁盘异常、加密卷未准备恢复密钥或没有重要文件备份时请拒绝。")
 	answer := "REPAIR " + link.Nonce(3)
 	until := time.Now().Add(2 * time.Minute)

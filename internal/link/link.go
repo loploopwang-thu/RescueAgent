@@ -1,33 +1,34 @@
-// Package link defines a small, typed and length-bounded maintenance protocol.
-// No command lines, file paths or upload/download operations exist on this wire.
+// Package link implements a single SSH subsystem for attended WinPE diagnostics.
+// There are no command strings, path parameters, PTY, SFTP or forwarding handlers.
 package link
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
+	"crypto/ed25519"
 	"crypto/rand"
-	"crypto/tls"
-	"crypto/x509"
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"math/big"
 	"net"
 	"time"
+
+	"golang.org/x/crypto/ssh"
 )
 
 const Port = "43217"
-const Version = "Rescue/1"
+const Version = "Rescue/2"
+const Subsystem = "rescue-agent-v2"
 const Size = 65536
 const Lifetime = 30 * time.Minute
 
 type Hello struct {
-	Protocol string
-	Demo     bool
+	Protocol    string
+	Environment string
 }
+
 type Request struct {
 	Op     string
 	Ticket string
@@ -81,38 +82,89 @@ func Read(r io.Reader, v any) error {
 	}
 	return json.Unmarshal(b, v)
 }
+
 func Allowed(ip net.IP) bool {
-	return ip != nil && ip.To4() != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast())
+	return ip != nil && ip.To4() != nil && (ip.IsPrivate() || ip.IsLinkLocalUnicast()) && !ip.IsLoopback()
 }
-func ServerTLS() (*tls.Config, error) {
-	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+
+func NewIdentity() (ssh.Signer, error) {
+	_, k, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		return nil, err
 	}
-	now := time.Now()
-	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: now.Add(-time.Hour), NotAfter: now.Add(2 * time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
-	der, e := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &k.PublicKey, k)
-	if e != nil {
-		return nil, e
-	}
-	return &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: k}}, MinVersion: tls.VersionTLS13, SessionTicketsDisabled: true}, nil
+	return ssh.NewSignerFromKey(k)
 }
 
-// The ephemeral TLS session is unauthenticated until both operators compare
-// the independent, direction-specific out-of-band codes on the two consoles.
-// Codes are derived locally via the standard TLS exporter. Never transmit them.
-func Client(conn net.Conn) *tls.Conn {
-	return tls.Client(conn, &tls.Config{MinVersion: tls.VersionTLS13, InsecureSkipVerify: true})
+// Short visual check of a freshly generated public key. SSH verifies the signature.
+func Code(k ssh.PublicKey) string {
+	h := sha256.Sum256(k.Marshal())
+	return fmt.Sprintf("%X", h[:8])
 }
-func PairCodes(c *tls.Conn) (string, string, error) {
-	if e := c.Handshake(); e != nil {
-		return "", "", e
+
+func Serve(raw net.Conn, host ssh.Signer, approve func(string) bool, session func(io.ReadWriter) error) error {
+	var accepted string
+	asked := false
+	cfg := &ssh.ServerConfig{
+		MaxAuthTries:            2,
+		PublicKeyAuthAlgorithms: []string{ssh.KeyAlgoED25519},
+		PublicKeyCallback: func(m ssh.ConnMetadata, k ssh.PublicKey) (*ssh.Permissions, error) {
+			if m.User() != "rescue" || k.Type() != ssh.KeyAlgoED25519 {
+				return nil, errors.New("不支持的 SSH 身份")
+			}
+			if !asked {
+				asked = true
+				if approve(Code(k)) {
+					accepted = string(k.Marshal())
+				}
+			}
+			if accepted == "" || accepted != string(k.Marshal()) {
+				return nil, errors.New("现场核验未通过")
+			}
+			return &ssh.Permissions{}, nil
+		},
 	}
-	state := c.ConnectionState()
-	b, e := state.ExportKeyingMaterial("EXPORTER-RescueAgent-Pair-v1", nil, 16)
+	cfg.AddHostKey(host)
+	if err := raw.SetDeadline(time.Now().Add(3 * time.Minute)); err != nil {
+		return err
+	}
+	conn, channels, requests, e := ssh.NewServerConn(raw, cfg)
 	if e != nil {
-		return "", "", e
+		return errors.New("SSH 身份核验失败、超时或对方已断开")
 	}
-	code := func(b []byte) string { return fmt.Sprintf("%08d", binary.BigEndian.Uint64(b)%100000000) }
-	return code(b), code(b[8:]), nil
+	defer conn.Close()
+	go ssh.DiscardRequests(requests)
+	next, ok := <-channels
+	if !ok {
+		return errors.New("工作机未打开 SSH 会话")
+	}
+	if next.ChannelType() != "session" {
+		_ = next.Reject(ssh.Prohibited, "session only")
+		return errors.New("不允许该通道类型")
+	}
+	ch, reqs, e := next.Accept()
+	if e != nil {
+		return e
+	}
+	defer ch.Close()
+	go func() {
+		for other := range channels {
+			_ = other.Reject(ssh.Prohibited, "single session")
+		}
+	}()
+	req, ok := <-reqs
+	var payload struct{ Name string }
+	if !ok || req.Type != "subsystem" || ssh.Unmarshal(req.Payload, &payload) != nil || payload.Name != Subsystem {
+		if ok {
+			_ = req.Reply(false, nil)
+		}
+		return errors.New("只允许 Rescue Agent 2 协议")
+	}
+	if err := req.Reply(true, nil); err != nil {
+		return err
+	}
+	go ssh.DiscardRequests(reqs)
+	if err := raw.SetDeadline(time.Now().Add(Lifetime)); err != nil {
+		return err
+	}
+	return session(ch)
 }

@@ -41,20 +41,20 @@ input::placeholder,textarea::placeholder{color:#8493a3}select{cursor:pointer;app
 #graphic{position:relative;margin-bottom:18px;border-radius:12px;background:radial-gradient(ellipse at 49% 108%,#d5f5ec 0,#e9f7f4 54%,#edf5f7 100%);overflow:hidden}
 #graphic:before{content:'';position:absolute;inset:0;background:radial-gradient(#7badb05c .8px,transparent .95px) 0 0/12px 12px;mask-image:linear-gradient(#0008,#0002)}
 #graphic svg{width:100%;height:111px;display:block;position:relative}.devices{display:flex;justify-content:space-around;padding:0 0 13px;color:#456474;font-size:12px;font-weight:600}.devices span{width:50%;text-align:center}
-#graphic .trail{stroke-dasharray:4 5}#graphic[data-live="ready"] .trail,#graphic[data-live="listening"] .trail{animation:trail 1.6s linear infinite}
+#graphic .trail{stroke-dasharray:4 5}#graphic[data-live="ready"] .trail,#graphic[data-live="connecting"] .trail{animation:trail 1.6s linear infinite}
 @keyframes trail{to{stroke-dashoffset:-36}}@keyframes spin{to{transform:rotate(360deg)}}.spin{animation:spin 1s linear infinite}
-#listen{margin-top:14px;height:42px}#status{font-size:13px;color:var(--soft);margin-top:12px}
+#connect{margin-top:14px;height:42px}#status{font-size:13px;color:var(--soft);margin-top:12px}
 #status.alert{color:var(--danger)}#linked #status{margin-top:0}
 .subrow{justify-content:space-between;font-size:13px;color:var(--soft);margin:6px 0}.subrow code{color:var(--ink);font-weight:600}
-#pending{border-top:1px solid var(--line);padding-top:12px;margin-top:15px}#code{display:block;margin:8px 0 12px;background:#e7f7f3;color:#007665;text-align:center;font:700 25px/2 var(--mono);letter-spacing:.16em;border-radius:9px}
-#peerCode{font:18px var(--mono);letter-spacing:2px}#pair,#disconnect{margin-top:12px}
+#pending{border-top:1px solid var(--line);padding-top:12px;margin-top:15px}#code{display:block;margin:8px 0 12px;background:#e7f7f3;color:#007665;text-align:center;font:700 20px/2 var(--mono);letter-spacing:.05em;border-radius:9px}
+#peerCode{font:16px var(--mono);letter-spacing:1px}#disconnect{margin-top:12px}
 #modelName,.mono{font:600 15px/1.55 var(--mono);overflow-wrap:anywhere}
 #modelDesc{margin:6px 0 14px}.model-row{padding:0 0 1px}.model-row .head{margin-bottom:10px}
 #ask{background:#f9fbfc;min-height:103px}#ask:focus{background:#fff}
 .actions{display:flex;align-items:center;gap:10px;margin-top:15px;flex-wrap:wrap}.actions .mut{margin-left:auto;font-size:12px}
 .note,.msg{font-size:13px;line-height:1.7;border-radius:10px;padding:11px 13px;align-items:flex-start}
 .note{background:#eff6fa;color:#405f75}.note .icon,.msg .icon{margin-top:2px;width:17px;height:17px}
-#demo,#busy{margin-bottom:14px}#busy{color:var(--teal);background:var(--pale)}
+#busy{margin-bottom:14px}#busy{color:var(--teal);background:var(--pale)}
 #err{margin-bottom:18px;justify-content:space-between}.msg{overflow-wrap:anywhere}.msg .iconbtn{height:22px}
 #empty{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:7px;padding:22px 8px 30px}.emptyIcon{margin-bottom:6px;background:#f0f6f7;border:1px solid #d7e7e9;border-radius:18px;width:62px;height:62px;display:grid;place-items:center;color:#3e887f}.emptyIcon .icon{width:31px;height:31px;stroke-width:1.45}
 #empty p{max-width:430px}.steps{padding:0;list-style:none}.steps li{align-items:flex-start;gap:13px;line-height:1.8;padding:10px 0;color:var(--soft)}
@@ -96,7 +96,7 @@ footer{margin-top:24px;font-size:12px;color:var(--mute)}footer .row{gap:6px}foot
 <ol class="steps" id="launchSteps"><li><span class="num">1</span><span>将工作机压缩包<strong>完整解压</strong>。如果已经解压，请回到 <code>app</code> 文件夹的上一级。</span></li>
 <li><span class="num">2</span><span>双击 <code>Start.cmd</code>，保留打开的控制台窗口。</span></li>
 <li><span class="num">3</span><span>在自动打开的网页中点击<strong>「模型配置」</strong>。如果网页没有打开，请复制控制台显示的完整本机链接。</span></li></ol>
-<div class="note" id="launchNote"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span>测试 API 无需接入 PE 设备，也不用启动演练端。</span></div>
+<div class="note" id="launchNote"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span>测试 API 无需接入 PE 设备，仅须启动工作机。</span></div>
 <button class="primary" id="retry" hidden><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> 重新连接</button></section></div>
 <div id="app" hidden>
 <header><div class="header-inner"><div class="brand"><svg viewBox="0 0 38 38" aria-hidden="true"><rect x="1" y="1" width="36" height="36" rx="11" fill="#007c70"/><path d="M7 19h7l3-9 5 18 3-9h6" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Rescue Agent</div>
@@ -138,16 +138,18 @@ footer{margin-top:24px;font-size:12px;color:var(--mute)}footer .row{gap:6px}foot
 <circle cx="161" cy="60" r="14" fill="#fff" stroke="#b5dbd5"/>
 <g fill="none" stroke="#008775" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M154 57h13l-3-3m4 9h-13l3 3"/></g>
 </svg><div class="devices"><span>工作机 A</span><span id="peerTitle">故障机 B</span></div></div>
-<div id="choose"><div class="between"><label for="ip">工作机监听地址</label><button id="refresh" class="text" title="刷新地址"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> 刷新</button></div>
-<div class="select"><select id="ip"></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></div>
-<button class="primary full" id="listen"><svg class="icon" aria-hidden="true"><use href="#i-connect"/></svg> 开启配对</button></div>
+<div id="choose">
+<label for="ip">故障机 B 的内网 IPv4</label>
+<input id="ip" type="text" maxlength="15" autocomplete="off" spellcheck="false" placeholder="填写 PE 端显示的 B IP">
+<label for="peerCode" style="margin-top:12px">B 码 · SSH 主机密钥指纹</label>
+<input id="peerCode" maxlength="19" autocomplete="off" spellcheck="false" placeholder="16 位十六进制字符">
+<button class="primary full" id="connect"><svg class="icon" aria-hidden="true"><use href="#i-connect"/></svg> 通过 SSH 连接</button></div>
 <div id="linked" hidden>
 <div class="subrow">工作机 A<code id="addr"></code></div>
 <div class="subrow" id="peerrow">故障机 B<code id="peer"></code></div>
 <div id="pending" hidden>
 <p class="mut">在 B 端输入以下 A 码</p><code id="code"></code>
-<label for="peerCode">B 端配对码</label><input id="peerCode" maxlength="8" inputmode="numeric" autocomplete="off" placeholder="8 位数字">
-<button class="primary full" id="pair">确认配对</button></div>
+</div>
 <button id="disconnect" class="full">结束连接</button>
 </div>
 <p id="status" role="status"></p>
@@ -161,23 +163,21 @@ footer{margin-top:24px;font-size:12px;color:var(--mute)}footer .row{gap:6px}foot
 <div class="stack">
 <section class="panel">
 <div class="between head"><h2><svg class="icon" aria-hidden="true"><use href="#i-note"/></svg> 故障描述</h2><span class="mut" id="counter"></span></div>
-<div class="msg" data-tone="wait" id="demo" hidden><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span>演练模式使用虚拟磁盘。模型请求仍会发送到已配置的 API。</span></div>
-<textarea id="ask" rows="3" aria-label="故障描述" maxlength="800" placeholder="描述开机时的现象、错误代码等。请勿输入密码或恢复密钥。">Windows 无法启动，提示 0xc000000f。请检查离线系统和引导配置，尽量保留原系统。</textarea>
-<div class="actions"><button class="primary" id="scan"><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg> 本地只读排查</button><button id="ai"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg> 让 AI 排查</button><span class="mut" id="why"></span></div>
+<textarea id="ask" rows="3" aria-label="故障描述" maxlength="800" placeholder="描述开机时的现象、错误代码等。请勿输入密码或恢复密钥。"></textarea>
+<div class="actions"><button class="primary" id="scan"><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg> 基本只读排查</button><button id="ai"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg> 让 AI 排查</button><span class="mut" id="why"></span></div>
 </section>
 <section class="panel" id="output">
 <div class="between head"><h2><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg> 检查结果</h2><button class="text" data-page="logPanel"><svg class="icon" aria-hidden="true"><use href="#i-log"/></svg> 操作记录</button></div>
 <div id="busy" class="activity note" role="status" hidden><svg class="icon spin" aria-hidden="true"><use href="#i-spinner"/></svg><span id="busyText"></span></div>
 <div id="guide">
-<h3 id="guideTitle">首次使用，试试单机演练</h3><ol id="steps" class="steps"></ol>
+<h3 id="guideTitle">连接 WinPE 故障机</h3><ol id="steps" class="steps"></ol>
 </div>
 <div id="empty" hidden><div class="emptyIcon"><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg></div><h3 id="emptyTitle">等待首次排查</h3><p class="mut" id="emptyText"></p></div>
-<div id="results" aria-live="polite"></div>
+<div id="reportNote" class="note" style="margin:0 0 15px" hidden></div><div id="results" aria-live="polite"></div>
 <div id="advice" hidden><h3 class="row green"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg> 模型意见</h3><div class="pre" id="diagnosis"></div></div>
 <div id="repairBox" hidden>
 <h3 id="repairTitle">可申请重建 UEFI 引导</h3>
 <p id="risk">此操作会写入 EFI 分区。确认是已核实的单系统设备，已备份重要文件并准备好可能需要的 BitLocker 恢复密钥。</p>
-<p id="practice">仅改变演练数据。提交后在 B 端输入 YES，再执行一次本地排查验证。</p>
 <button class="warnbtn" id="repair"><svg class="icon" aria-hidden="true"><use href="#i-wrench"/></svg> 向 PE 申请修复</button>
 </div>
 </section></div></div>
@@ -217,7 +217,7 @@ footer{margin-top:24px;font-size:12px;color:var(--mute)}footer .row{gap:6px}foot
 <div id="noLogs"><p class="mut">还没有操作记录。开始配对或测试模型后，记录会显示在这里。</p></div>
 <ol class="feed" id="journal"></ol></section>
 </section>
-<footer class="between"><span class="row"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg> 写入磁盘前需在故障机上再次确认</span><span class="mut">Rescue Agent 1.1　·　WinPE x64　·　预览版</span></footer>
+<footer class="between"><span class="row"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg> 写入磁盘前需在故障机上再次确认</span><span class="mut">Rescue Agent 1.2　·　WinPE x64　·　预览版</span></footer>
 </main></div>
 <dialog id="confirm" class="dialog"><h2 id="title"></h2><div class="pre" id="detail"></div><div class="row"><button id="back">取消</button><button class="primary" id="submit">确认</button></div></dialog>
 <script>
@@ -228,7 +228,7 @@ const show=(id,yes)=>$(id).hidden=!yes;
 const badge=(id,text,tone='')=>{set(id,text);$(id).dataset.tone=tone};
 const validOrigin=location.protocol==='http:'&&location.hostname==='127.0.0.1'&&/^[a-f0-9]{64}$/.test(token);
 let v={},page='home',seq=0,displayed=0,action=null,poll,closed=false,off=false,failures=0;
-let dirty=false,loaded=-1,skipKey=false,keyOrigin='',testId='',testingSince=0,lastReport='',lastLog='',lastGuide='',oldNet='',saving=false;
+let dirty=false,loaded=-1,skipKey=false,keyOrigin='',testId='',testingSince=0,lastReport='',lastLog='',lastGuide='',saving=false;
 const labels={chat:'Chat Completions',responses:'Responses',messages:'Anthropic Messages'};
 const suffixes={chat:'/chat/completions',messages:'/messages',responses:'/responses'};
 const configFields=['url','model','key','protocol','remember'];
@@ -390,7 +390,7 @@ function renderProfile(p){
   }
   badge('modelBadge',p.NeedsKey?'待补密钥':p.Verified?'已验证':p.Settings?'已配置':'未配置',p.NeedsKey?'wait':ready?'good':'');
   show('modelName',!!p.Settings);set('modelName',p.Settings?.Model||'');set('modelLink',p.Settings?'管理模型配置':'前往模型配置');
-  set('modelDesc',p.NeedsKey?'模型地址已恢复。补充密钥后即可使用。':ready?labels[p.Settings.Protocol]+' · '+(p.HasKey?'本次已设置密钥':'未使用密钥'):'可单独测试模型连接。使用本地检查无需配置 API。');
+  set('modelDesc',p.NeedsKey?'模型地址已恢复。补充密钥后即可使用。':ready?labels[p.Settings.Protocol]+' · '+(p.HasKey?'本次已设置密钥':'未使用密钥'):'可单独测试模型连接。使用基本排查无需配置 API。');
   for(const id of [...configFields,'save','test','forget','removeKey'])$(id).disabled=!!v.Busy||saving;
   set('testLabel',testId?'测试中…':'测试连接');
   $('test').querySelector('svg').classList.toggle('spin',!!testId);
@@ -399,21 +399,15 @@ function renderProfile(p){
 
 function make(tag,text,cls=''){const el=document.createElement(tag);el.className=cls;el.textContent=text;return el}
 function guidance(){
-  const idle=v.State==='idle',local=(idle?$('ip').value:v.Address)==='127.0.0.1';
-  const start=v.State==='listening',pending=v.State==='pending';
-  set('peerTitle',v.Demo||(!idle&&local)?'演练端 B':'故障机 B');
-  const key=[v.State,local,v.Addresses?.length].join('-');
-  if(lastGuide===key)return;
-  lastGuide=key;
-  set('guideTitle',pending?'完成双向确认':start?'等待另一端连接':local?'首次使用，试试单机演练':'连接另一台电脑');
-  const list=pending?
-    ['将本页显示的 A 码输入 B 端窗口，按回车。','把 B 端显示的 8 位数字填入左侧配对框。','核对身份后点击「确认配对」。']:
-    local?['选择 127.0.0.1，点击「开启配对」。','在 U 盘端文件夹中双击 Demo.cmd，按回车连接。','两端互填配对码，即可开始模拟排查。']:
-    ['选择工作机的内网地址，点击「开启配对」。','让故障机从 WinPE 启动，运行 RescuePE.exe。','在故障机上输入工作机 IP，并在两端互填配对码。'];
-  if(start)list.shift();
+  if(lastGuide===v.State)return;
+  lastGuide=v.State;
+  set('guideTitle',v.State==='pending'?'在故障机完成确认':v.State==='connecting'?'正在校验 SSH 身份':'连接 WinPE 故障机');
+  const list=v.State==='pending'?
+    ['在 PE 窗口核对发起连接的工作机地址。','确认是本人发起的连接后，输入左侧 A 码并回车。','连接成功后，可先做基本只读检查。']:
+    ['两台电脑连接同一可信内网。故障机从 WinPE 启动，在 U 盘中运行 RescuePE.exe。','在故障机窗口选择网卡编号，将 B IP 和 B CODE 填到左侧，点击「通过 SSH 连接」。','在故障机上核对工作机地址并输入 A 码。连接后即可只读排查。'];
   $('steps').replaceChildren(...list.map((s,i)=>{
     const el=document.createElement('li'),body=document.createElement('span');
-    s.split(/(127\.0\.0\.1|Demo\.cmd|RescuePE\.exe)/g).forEach((part,j)=>body.append(j%2?make('code',part):part));
+    s.split(/(B IP|B CODE|RescuePE\.exe)/g).forEach((part,j)=>body.append(j%2?make('code',part):part));
     el.append(make('span',String(i+1),'num'),body);return el
   }));
 }
@@ -423,7 +417,7 @@ function reports(d){
     lastReport=key;$('results').replaceChildren(...d.Reports.map((r,i)=>{
       const card=make('article',''),body=make('div','');
       const tag=make('span',String(i+1),'num');
-      const h=make('h3',({volumes:'磁盘和分区',windows:'Windows 定位',boot:'启动配置',repair:'修复反馈'})[r.Op]||'结果');
+      const h=make('h3',({volumes:'磁盘和分区',windows:'Windows 定位',boot:'启动配置',space:'可用空间 · AI 补查',sources:'引导源文件 · AI 补查',logs:'启动日志元信息 · AI 补查',repair:'修复反馈'})[r.Op]||'结果');
       const p=make('p',r.Summary,r.OK?'':'red');
       body.append(h,p);
       if(r.Facts?.length){
@@ -436,10 +430,10 @@ function reports(d){
   const on=d.State==='ready',has=d.Reports.length>0;
   show('busy',!!d.Busy&&d.Busy!=='正在测试模型连接');set('busyText',d.Busy);
   show('guide',!has&&!on);show('empty',!has&&on&&!d.Busy);
-  set('emptyText',d.Demo?'点击「本地只读排查」即可检查虚拟磁盘，不会修改本机。':'选择检查方式后，将在此显示分区、系统目录和引导配置。');
+  set('emptyText','基本排查会读取分区、Windows 文件与 EFI 信息。AI 可根据报告选择补充检查。');
+  feedback('reportNote',d.Note,d.Note?.includes('未完成')?'wait':'');
   show('advice',!!d.Diagnosis);set('diagnosis',d.Diagnosis);
-  show('repairBox',on&&!d.Busy&&d.CanRepair);show('risk',!d.Demo);show('practice',d.Demo);
-  set('repairTitle',d.Demo?'演练 · 模拟重建 UEFI 引导':'可申请重建 UEFI 引导');
+  show('repairBox',on&&!d.Busy&&d.CanRepair);
   const events=JSON.stringify(d.Events);
   if(lastLog!==events){
     lastLog=events;show('noLogs',!d.Events.length);set('logCount',d.Events.length+' 条记录');
@@ -449,43 +443,32 @@ function reports(d){
   }
 }
 function paint(d){
-  const before=v;v=d;const on=d.State==='ready',pending=d.State==='pending',idle=d.State==='idle',busy=!!d.Busy;
+  v=d;const on=d.State==='ready',pending=d.State==='pending',idle=d.State==='idle',busy=!!d.Busy;
   show('launch',false);show('app',true);
-  const net=d.Addresses.join();
-  if(net!==oldNet){
-    oldNet=net;const selected=$('ip').value;
-    $('ip').replaceChildren(...d.Addresses.map(a=>new Option(a+(a==='127.0.0.1'?'  ·  单机演练':'  ·  局域网'),a)));
-    if(d.Addresses.includes(selected))$('ip').value=selected
-  }
-  set('state',({idle:'未连接',listening:'等待设备',pending:'等待确认',ready:'已连接'})[d.State]);
+  set('state',({idle:'未连接',connecting:'连接中',pending:'等待确认',ready:'已连接'})[d.State]);
   $('stateBadge').dataset.tone=on?'good':idle?'':'wait';$('graphic').dataset.live=d.State;
-  const initial=idle&&d.Status.startsWith('选择工作机');
-  const tip=d.Addresses.length===1?'仅检测到单机地址。双机连接请接入内网后刷新。':'单机演练选 127.0.0.1，双机连接选内网地址。';
-  set('status',initial?tip:d.Status);$('status').classList.toggle('alert',idle&&!initial&&d.Status!=='已结束会话');
-  set('subtitle',on?(d.Demo?'已连接演练端，使用虚拟磁盘数据。':'已连接 PE 设备，检查操作默认为只读。'):'连接故障机，检查离线系统与引导配置。');
+  const initial=idle&&d.Status.startsWith('在故障机');
+  set('status',d.Status);$('status').classList.toggle('alert',idle&&!initial&&d.Status!=='已结束连接');
+  set('subtitle',on?'已连接 WinPE。检查结果来自故障机，修复需现场确认。':'在可信局域网内，通过 SSH 检查故障机的 Windows 引导。');
   show('choose',idle);show('linked',!idle);show('pending',pending);show('peerrow',!!d.Peer);
   set('addr',d.Address);set('peer',d.Peer);set('code',d.Code);
-  if(before.Code!==d.Code)$('peerCode').value='';
-  for(const id of ['exit','listen','disconnect','refresh'])$(id).disabled=busy;
-  $('pair').disabled=busy||d.Status.startsWith('已提交');show('demo',d.Demo&&on);
+  if(!idle)$('peerCode').value='';
+  for(const id of ['exit','connect','disconnect'])$(id).disabled=busy;
   $('scan').disabled=$('ai').disabled=busy||!on;
-  set('why',!on?'配对后可排查':busy?'任务进行中':!d.Profile.Settings||d.Profile.NeedsKey?'AI 排查需先配置模型':'本地排查不调用模型');
+  set('why',!on?'连接后可排查':busy?'任务进行中':!d.Profile.Settings||d.Profile.NeedsKey?'AI 排查需先配置模型':'基本排查不调用模型');
   guidance();paintTest();renderProfile(d.Profile);reports(d)
 }
-$('ip').onchange=guidance;
-$('refresh').onclick=async()=>{if(await request('refresh'))set('status',v.Addresses.length===1?'未检测到可用的局域网地址。':'地址已刷新。')};
-$('listen').onclick=()=>request('listen',{IP:$('ip').value});
-$('pair').onclick=()=>request('confirm',{Code:$('peerCode').value.trim()});
-$('peerCode').onkeydown=e=>{if(e.key==='Enter')$('pair').click()};
+$('connect').onclick=()=>request('connect',{IP:$('ip').value.trim(),Code:$('peerCode').value.trim()});
+$('peerCode').onkeydown=e=>{if(e.key==='Enter')$('connect').click()};
 $('disconnect').onclick=()=>request('disconnect');
 $('scan').onclick=()=>request('scan');
 $('ask').oninput=()=>set('counter',$('ask').value.length+' / 800');$('ask').oninput();
 $('ai').onclick=()=>{
   const p=v.Profile,c=p.Settings,Problem=$('ask').value;
   if(!c||p.NeedsKey||dirty){navigate('modelPanel');feedback('apiStatus','请先保存配置，再回到工作台开始 AI 排查。','wait');return}
-  modal('授权发送诊断摘要？','模型　'+c.Model+'\n地址　'+c.URL+'\n\n将发送故障描述、分区信息和固定系统文件的检查摘要，可能产生费用。请先移除密码、恢复密钥等敏感内容，并确认已获设备所有者授权。',()=>request('ai',{Revision:p.Revision,Problem,Confirm:'SEND'}),'同意并排查')
+  modal('授权发送诊断摘要？','模型　'+c.Model+'\n地址　'+c.URL+'\n\n将发送故障描述、分区信息和固定系统文件的检查摘要，包括可能的卷容量和启动日志是否存在、大小。不会发送日志内容。模型调用可能产生费用。请先移除密码、恢复密钥等敏感内容，并确认已获设备所有者授权。',()=>request('ai',{Revision:p.Revision,Problem,Confirm:'SEND'}),'同意并排查')
 };
-$('repair').onclick=()=>modal(v.Demo?'申请模拟修复？':'确认向 PE 提交申请？',v.Demo?'本次只改变虚拟状态。请在演练窗口输入 YES。':'请再次核实目标和备份条件。PE 现场确认后，程序将先备份 EFI 目录到 USB，再运行 BCDBoot 更新启动文件。保持稳定供电，期间不要断开或重启。',()=>request('repair',{Confirm:'REQUEST'}));
+$('repair').onclick=()=>modal('确认向 PE 提交申请？','请再次核实目标和备份条件。PE 现场确认后，程序将先备份 EFI 目录到 USB，再运行 BCDBoot 更新启动文件。保持稳定供电，期间不要断开或重启。',()=>request('repair',{Confirm:'REQUEST'}));
 $('exit').onclick=()=>{
   if(v.State!=='idle'){err('请先结束当前配对或连接，再退出工作台。');return}
   modal('关闭工作台？','将结束本机服务并清除本次启动的密钥。已选择记住的模型信息会保留。',async()=>{

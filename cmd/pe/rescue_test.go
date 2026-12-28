@@ -12,26 +12,25 @@ func TestNoRealWrites(t *testing.T) {
 		t.Skip("only in a development environment")
 	}
 	x := Engine{}
-	for _, op := range []string{"repair", "volumes", "windows", "boot", "unknown"} {
+	for _, op := range []string{"repair", "volumes", "windows", "boot", "space", "sources", "logs", "unknown"} {
 		if x.Do(link.Request{Op: op}).OK {
 			t.Fatal(op)
 		}
 	}
 }
 func TestRefusalAndReplay(t *testing.T) {
-	x := Engine{Demo: true, Confirm: func(string) string { return "NO" }}
-	ticket := x.Do(link.Request{Op: "boot"}).Ticket
-	q := link.Request{Op: "repair", Ticket: ticket}
-	if x.Do(q).OK {
-		t.Fatal("refusal")
+	x := Engine{ticket: "one-use"}
+	if x.consume("wrong") || x.consume("one-use") || x.consume("") {
+		t.Fatal("invalid or replayed request accepted")
 	}
-	x.Confirm = func(string) string { return "YES" }
-	if x.Do(q).OK {
-		t.Fatal("replay")
+	x.ticket = "second"
+	if !x.consume("second") || x.consume("second") {
+		t.Fatal("token must be usable only once")
 	}
-	q.Ticket = x.Do(link.Request{Op: "boot"}).Ticket
-	if !x.Do(q).OK || x.Do(q).OK || x.Do(link.Request{Op: "boot"}).Eligible {
-		t.Fatal("bad state")
+	for _, op := range []string{"demo", "shell", "exec", "sftp", "format", "mount", ""} {
+		if validOp(op) {
+			t.Fatal(op)
+		}
 	}
 }
 func TestBackup(t *testing.T) {
