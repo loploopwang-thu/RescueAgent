@@ -1,0 +1,26 @@
+# Local builds, tests, and dependencies
+/dist/
+/release/
+*.exe
+*.wasm
+*.zip
+*.log
+node_modules/
+/test/*.png
+playwright-report/
+test-results/
+
+# Local configuration, credentials and backup data
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+RescueBackup-*/
+
+# Developer tools
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rescue Agent · 工作机</title>
+<style>
+:root{color-scheme:light;--ink:#152e33;--mut:#526772;--pine:#006953;--line:#dbe4e5}
+*{box-sizing:border-box}body{margin:0;background:#f1f5f5;color:var(--ink);font:15px/1.62 'Segoe UI','Microsoft YaHei',sans-serif}header{background:#0c3034;color:white}header div,main{max-width:1220px;margin:auto;padding:17px 26px}header div,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header strong{font-size:21px}header small{margin-left:auto;color:#c8e1dc}.mark{font:700 21px Consolas;background:#8defc7;color:#063e35;padding:7px 9px;border-radius:10px}
+main{display:grid;grid-template-columns:minmax(310px,365px) minmax(0,1fr);gap:20px;padding-block:22px}
+section{background:white;border:1px solid var(--line);border-radius:15px;padding:21px 23px;margin-bottom:16px;box-shadow:0 3px 9px #25384904}h2,h3,p{margin:0}h2{font-size:18px;line-height:1.4}h3{font-size:15px}p{margin:.5em 0}small,.mut{color:var(--mut);font-size:13px}label{display:block;font-weight:550;font-size:14px;margin-top:12px}button,textarea,input,select{font:inherit;outline-color:var(--pine)}button{font-weight:600;color:#24434a;padding:8px 14px;border:1px solid #cbd7db;background:white;border-radius:9px;cursor:pointer}
+button.primary{color:#fff;background:var(--pine);border-color:var(--pine)}button:hover:not(:disabled){filter:brightness(.95)}button:disabled{opacity:.45;cursor:default}textarea,input,select{width:100%;border-radius:8px;border:1px solid #c9d7da;padding:9px 11px;color:var(--ink);display:block;margin:6px 0 11px;background:#fbfcfd}input,select{font-size:14px}textarea{resize:vertical;min-height:90px}#ask{margin-top:13px}
+.badge{border-radius:6px;color:var(--pine);background:#dff5eb;padding:3px 9px;font-size:13px;font-weight:600}.row .right{margin-left:auto}
+code{font:600 15px/1.6 Consolas,monospace;overflow-wrap:anywhere}
+.box{border-radius:10px;background:#eff5f6;padding:12px 15px;margin:12px 0}.code{background:#0e3939;color:#adffdb;display:block;padding:12px;text-align:center;font-size:27px;letter-spacing:.14em;border-radius:10px;margin:10px 0}
+.warning{background:#fff5dc;color:#704313}.error{color:#963e1a}.danger{color:#994717;border-color:#d8a481}#err{background:#ffe4db;color:#902e13;padding:10px 20px;position:sticky;top:0;text-align:center}
+pre,.pre{margin:.5em 0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+article{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+article pre{background:#eff4f6;padding:12px 14px;border-radius:9px;font:14px/1.75 Consolas,'Microsoft YaHei',monospace}
+#busy{font-weight:600;background:#def4e9;color:#075344;margin:14px 0 0;padding:10px 12px;border-radius:9px}
+#journal{max-height:250px;overflow:auto;font-size:13px;color:#485d67}summary{cursor:pointer;font-weight:600}
+input[type=checkbox]{width:16px;height:16px;margin-right:6px;display:inline;vertical-align:middle}
+[hidden]{display:none!important}dialog{max-width:min(510px,93%);border:0;border-radius:18px;padding:24px;color:var(--ink)}dialog::backdrop{background:#102d38aa}dialog .row{justify-content:flex-end;margin-top:21px}
+@media(max-width:790px){main{display:block;padding:14px}header div{padding:12px}section{padding:17px}}
+</style>
+<header><div><span class="mark">&gt;_</span><strong>Rescue Agent</strong>工作机<small>本机控制台　/　WinPE x64　/　1.0</small></div></header>
+<div id="err" role="alert" hidden></div>
+<main>
+<div>
+<section>
+<div class="row"><h2>连接 PE 设备</h2><span class="badge right" id="state">未配对</span></div>
+<p class="mut" id="status"></p>
+<div id="choose">
+<label>工作机监听地址<select id="ip"></select></label>
+<p class="mut">两台电脑请选择同一受信任局域网的地址。单机演练选 127.0.0.1。</p>
+<div class="row"><button class="primary" id="listen">开启配对</button><button id="exit">关闭工作台</button></div></div>
+<div id="linked" hidden>
+<p>工作机 A　<code id="addr"></code></p>
+<p id="peerrow">故障机 B　<code id="peer"></code></p>
+<div id="pending" hidden>
+<div class="mut">把下方 A 码填到 PE 窗口</div>
+<code id="code" class="code"></code>
+<label>再输入 PE 窗口显示的 B 码<input id="peerCode" maxlength="8" inputmode="numeric" autocomplete="off" placeholder="8 位数字"></label>
+<button class="primary" id="pair">确认配对</button>
+</div>
+<p><button id="disconnect">结束连接</button></p></div>
+</section>
+<section>
+<h2>模型 API</h2>
+<p class="mut">本地排查无需配置。密钥只用于向你指定的服务鉴权，不写入应用配置，刷新后请重新填写。</p>
+<label>接口格式<select id="protocol"><option value="chat">Chat Completions 兼容接口</option><option value="responses">Responses</option><option value="messages">Anthropic Messages</option></select></label>
+<label>API URL<input type="url" id="url" placeholder="https://服务地址/v1" autocomplete="off" spellcheck="false"></label>
+<p class="mut">填写服务商提供的 Base URL 或完整接口地址。远程须 HTTPS，HTTP 仅限本机。</p>
+<label>模型 ID<input id="model" placeholder="填写服务商列出的实际模型 ID" autocomplete="off" spellcheck="false"></label>
+<label>API Key<input type="password" id="key" autocomplete="off" placeholder="无需鉴权的本地模型可留空"></label>
+<button id="test">测试 API</button>
+<p id="apiStatus" class="mut">仅发送一次连接测试，可能产生少量费用。</p>
+</section>
+</div>
+<div>
+<section>
+<div class="row"><h2>Windows 启动排查</h2><span class="right badge" id="type">未连接</span></div>
+<div id="demo" class="box warning" hidden>演练模式　正在使用虚拟磁盘数据，连接和 API 请求仍然真实。</div>
+<div id="guide" class="box">单机演练<br>① 左侧选 127.0.0.1，点「开启配对」。<br>② 双击 U 盘端的 Demo.cmd，回车连接。<br>③ 两边互填配对码，再选检查方式。<p class="mut">连接真实电脑时，先选择工作机的内网 IP，再到另一台电脑的 WinPE 中运行 RescuePE.exe 并输入该 IP。</p></div>
+<textarea id="ask" maxlength="800" placeholder="简述电脑故障，请勿输入密码、恢复密钥或个人文件内容。">Windows 无法启动，提示 0xc000000f。请检查离线系统和引导配置，尽量保留原系统。</textarea>
+<div class="row"><button id="scan" class="primary">本地只读排查</button><button id="ai">让 AI 排查</button></div>
+<p class="mut">本地模式不访问模型。AI 模式会向所填 URL 发送症状和必要的分区、引导检查摘要，请先确认服务可信并获得设备所有者许可。</p>
+<div id="busy" role="status" hidden></div>
+</section>
+<section>
+<h2>检查结果</h2>
+<div id="results"></div>
+<div id="advice" hidden><h3>模型意见</h3><div class="box pre" id="diagnosis"></div></div>
+<div id="repairBox" class="box warning" hidden>
+<h3>可请求重建 UEFI 引导</h3>
+<p id="risk">仅适用于已核实目标的单系统电脑。请先备份重要文件并准备好可能需要的 BitLocker 恢复密钥。操作会修改 EFI 文件，不创建固件启动项。</p>
+<p id="practice" hidden>演练只会改变虚拟状态。在 B 端输入 YES 后，可再次点击「本地只读排查」验证结果。</p>
+<button class="danger" id="repair">向 PE 申请修复</button></div>
+</section>
+<section><details open><summary>操作记录</summary><div id="journal" class="pre"></div></details></section>
+<p class="mut">本工具不提供远程终端、任意文件访问或无人值守写入。重启后请现场确认能否进入 Windows。</p>
+</div></main>
+<dialog id="confirm"><h2 id="title"></h2><div class="pre" id="detail"></div><div class="row"><button id="back">取消</button><button class="primary" id="submit">确认</button></div></dialog>
+<script>
+const $=id=>document.getElementById(id),token=location.hash.slice(1)
+let v={},last="",seq=0,displayed=0,action=null
+function cfg(){return {Protocol:$('protocol').value,URL:$('url').value.trim(),Key:$('key').value,Model:$('model').value.trim()}}
+function error(s){$('err').hidden=!s;$('err').textContent=s}
+function paint(d){
+ const prev=v;v=d;const on=d.State==='ready',busy=!!d.Busy;
+ if(!$('ip').options.length)for(const a of d.Addresses)$('ip').add(new Option(a+(a==='127.0.0.1'?'（单机演练）':''),a))
+ $('state').textContent=({idle:'未连接',listening:'等待设备',pending:'等待确认',ready:'已连接'})[d.State]
+ $('status').textContent=d.Status
+ $('choose').hidden=d.State!=='idle';$('linked').hidden=!$('choose').hidden
+ $('pending').hidden=d.State!=='pending';$('addr').textContent=d.Address;$('code').textContent=d.Code
+ $('peerrow').hidden=!d.Peer;$('peer').textContent=d.Peer
+ if(prev.Code!==d.Code)$('peerCode').value=''
+ $('exit').disabled=$('listen').disabled=busy;$('disconnect').disabled=busy;$('scan').disabled=$('ai').disabled=busy||!on;
+ $('test').disabled=busy;$('guide').hidden=on
+ $('type').textContent=on?(d.Demo?'演练数据':'真实 PE'):'未连接';$('demo').hidden=!d.Demo;
+ $('busy').hidden=!busy;$('busy').textContent=d.Busy;
+ if(d.APIStatus)$('apiStatus').textContent=d.APIStatus
+ $('advice').hidden=!d.Diagnosis;$('diagnosis').textContent=d.Diagnosis
+ $('repairBox').hidden=!on||busy||!d.CanRepair
+ $('risk').hidden=d.Demo;$('practice').hidden=!d.Demo
+ const key=JSON.stringify(d.Reports)
+ if(key!==last){
+ last=key;const c=$('results');c.replaceChildren()
+ if(!d.Reports?.length){const p=document.createElement('p');p.className='mut';p.textContent='尚无结果。连接后点击上方按钮开始。';c.append(p)}
+ for(const r of d.Reports||[]){
+ const card=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p')
+ h.textContent=({volumes:'磁盘和分区',windows:'Windows 定位',boot:'启动配置',repair:'修复反馈'})[r.Op]||'结果'
+ p.textContent=r.Summary;if(!r.OK)p.className='error';card.append(h,p)
+ if(r.Facts?.length){const pre=document.createElement('pre');pre.textContent=r.Facts.join('\n');card.append(pre)}
+ c.append(card)
+ }}
+ let log=(d.Events||[]).map(e=>e.Time+'　'+e.Text).join('\n')
+ if($('journal').textContent!==log){$('journal').textContent=log;$('journal').scrollTop=$('journal').scrollHeight}
+}
+async function request(Action,params={}){
+ const ticket=++seq;
+ try{
+ if(Action!=='status')error('');
+ const raw=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({Action,...params})});
+ if(!raw.ok)throw Error('请从工作机控制台重新复制完整地址。')
+ const data=await raw.json();if(data.Error)throw Error(data.Error)
+ if(ticket>displayed){displayed=ticket;paint(data)}
+ }catch(e){error(e.message==='Failed to fetch'?'本地服务未运行，请检查工作机控制台。':e.message)}
+}
+function confirmTask(title,detail,fn){
+ action=fn;$('title').textContent=title;$('detail').textContent=detail;$('confirm').showModal()
+}
+$('back').onclick=()=>$('confirm').close()
+$('submit').onclick=()=>{$('confirm').close();action()}
+$('listen').onclick=()=>request('listen',{IP:$('ip').value})
+$('pair').onclick=()=>request('confirm',{Code:$('peerCode').value.trim()})
+$('disconnect').onclick=()=>request('disconnect')
+$('scan').onclick=()=>request('scan')
+$('url').oninput=()=>{$('key').value=''}
+$('test').onclick=()=>request('test',{Config:cfg()})
+$('ai').onclick=()=>{
+ const c=cfg(),Problem=$('ask').value
+ confirmTask('授权发送诊断摘要？','服务地址：'+c.URL+'\n模型：'+c.Model+'\n将发送症状、卷号、文件系统和固定系统文件检查结果。不会上传个人文件、配对码或备份。会产生模型调用费用。',()=>request('ai',{Config:c,Problem,Confirm:'SEND'}))
+}
+$('repair').onclick=()=>confirmTask('确认向 PE 提交申请？',v.Demo?'本次只改变虚拟状态。请在演练窗口输入 YES。':'请再次核实目标和备份条件。PE 现场确认后，程序将先备份 EFI 目录到 USB，再运行 BCDBoot 更新启动文件。请用稳定电源，期间不要断开或重启。',()=>request('repair',{Confirm:'REQUEST'}))
+request('status');const poll=setInterval(()=>request('status'),950)
+$('exit').onclick=()=>confirmTask('关闭工作台？','将退出本地服务，清空本页的密钥与会话记录。',async()=>{
+ clearInterval(poll);$('key').value='';await request('exit');
+ if(v.Status==='工作台已关闭，可以关闭此页面。'){
+ history.replaceState(null,'',location.pathname);
+ const h=document.createElement('h2');h.textContent=v.Status;h.style.margin='40px';document.body.replaceChildren(h)
+ }else location.reload()
+})
+</script></html>
